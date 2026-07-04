@@ -1,0 +1,128 @@
+@model IEnumerable<SmartPOS.Models.Customer>
+
+@{
+    ViewData["Title"] = "Khách Hàng";
+    var stats = ViewBag.CustomerStats as Dictionary<int, (int OrderCount, decimal TotalSpent)>;
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-users me-2 text-info"></i>Khách Hàng Thân Thiết</h1>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="fas fa-plus me-1"></i> Thêm Khách Hàng
+    </a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(16,185,129,0.12);color:#10b981;">
+        <i class="fas fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(239,68,68,0.12);color:#ef4444;">
+        <i class="fas fa-exclamation-circle me-1"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="table-container animate-in">
+    <table class="table">
+        <thead>
+            <tr>
+                <th style="width: 50px;">#</th>
+                <th>Khách Hàng</th>
+                <th>Số Điện Thoại</th>
+                <th>Đơn Hàng</th>
+                <th>Tổng Chi Tiêu</th>
+                <th>Điểm Tích Lũy</th>
+                <th style="width: 200px;">Thao Tác</th>
+            </tr>
+        </thead>
+        <tbody>
+        @{ int idx = 1; }
+        @foreach (var item in Model)
+        {
+            var stat = stats != null && stats.ContainsKey(item.Id) ? stats[item.Id] : (OrderCount: 0, TotalSpent: 0m);
+            <tr>
+                <td class="text-muted">@(idx++)</td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg, #6366f1, #06b6d4);display:flex;align-items:center;justify-content:center;color:white;font-size:0.7rem;font-weight:700;">
+                            @item.Name[0]
+                        </div>
+                        <div>
+                            <span class="fw-semibold">@item.Name</span>
+                            @if (!string.IsNullOrEmpty(item.Address))
+                            {
+                                <div style="font-size:0.7rem;color:var(--text-muted);">@item.Address</div>
+                            }
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    @if (!string.IsNullOrEmpty(item.Phone))
+                    {
+                        <i class="fas fa-phone-alt text-muted me-1" style="font-size:0.7rem;"></i>@item.Phone
+                    }
+                    else
+                    {
+                        <span class="text-muted">—</span>
+                    }
+                </td>
+                <td>
+                    <span class="badge bg-info" style="font-size:0.75rem;">@stat.OrderCount đơn</span>
+                </td>
+                <td>
+                    @if (stat.TotalSpent > 0)
+                    {
+                        <span style="font-weight:700;color:var(--success);font-size:0.85rem;">@stat.TotalSpent.ToString("N0") ₫</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted" style="font-size:0.85rem;">0 ₫</span>
+                    }
+                </td>
+                <td>
+                    <div class="d-flex align-items-center gap-1">
+                        <i class="fas fa-coins text-warning" style="font-size:0.8rem;"></i>
+                        <span style="font-weight:700;color:var(--primary);">@Math.Floor(item.LoyaltyPoints)</span>
+                        <span class="text-muted" style="font-size:0.75rem;">điểm</span>
+                    </div>
+                    @if (item.LoyaltyPoints >= 1)
+                    {
+                        <div style="font-size:0.65rem;color:var(--success);">
+                            💎 Giảm tối đa @((item.LoyaltyPoints * 100).ToString("N0"))₫
+                        </div>
+                    }
+                </td>
+                <td>
+                    <div class="d-flex gap-1">
+                        <a asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-info" title="Lịch sử mua hàng">
+                            <i class="fas fa-history me-1"></i>Lịch sử
+                        </a>
+                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
+                            <i class="fas fa-pen"></i>
+                        </a>
+                        <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">
+                            <i class="fas fa-trash"></i>
+                        </a>
+                    </div>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr>
+                <td colspan="7">
+                    <div class="empty-state">
+                        <i class="fas fa-user-plus"></i>
+                        <p>Chưa có khách hàng nào.<br/><small>Khách hàng sẽ tự động được tạo khi nhập SĐT tại POS</small></p>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

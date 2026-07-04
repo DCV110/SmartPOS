@@ -1,0 +1,135 @@
+@model SmartPOS.Models.Product
+
+@{
+    ViewData["Title"] = "Edit Product";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-pen me-2 text-warning"></i>Sửa Sản Phẩm</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Quay Lại
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card animate-in">
+            <div class="card-body p-4">
+                <form asp-action="Edit" enctype="multipart/form-data">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    <input type="hidden" asp-for="Id" />
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label asp-for="Name" class="form-label">Tên Sản Phẩm</label>
+                            <input asp-for="Name" class="form-control" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label asp-for="Barcode" class="form-label"><i class="fas fa-barcode text-info me-1"></i>Mã Vạch</label>
+                            <div class="input-group">
+                                <input asp-for="Barcode" class="form-control" placeholder="VD: 8934673111232" id="barcodeInput" />
+                                <button type="button" class="btn btn-outline-info" onclick="generateBarcode()" title="Tạo mã ngẫu nhiên">
+                                    <i class="fas fa-random"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="col-md-2 mb-3">
+                            <label asp-for="CostPrice" class="form-label"><i class="fas fa-tag text-warning me-1"></i>Giá Gốc (₫)</label>
+                            <input asp-for="CostPrice" class="form-control" />
+                            <span asp-validation-for="CostPrice" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label asp-for="Price" class="form-label"><i class="fas fa-dollar-sign text-success me-1"></i>Giá Bán (₫)</label>
+                            <input asp-for="Price" class="form-control" />
+                            <span asp-validation-for="Price" class="text-danger small"></span>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="CategoryId" class="form-label">Danh Mục</label>
+                            <select asp-for="CategoryId" class="form-select" asp-items="ViewBag.CategoryId"></select>
+                            <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label asp-for="StockQuantity" class="form-label">Số Lượng Tồn Kho</label>
+                            <input asp-for="StockQuantity" class="form-control" />
+                            <span asp-validation-for="StockQuantity" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <!-- Image Upload -->
+                    <div class="mb-3">
+                        <label class="form-label"><i class="fas fa-image me-1"></i>Ảnh Sản Phẩm</label>
+                        @if (!string.IsNullOrEmpty(Model.ImageUrl))
+                        {
+                            <div class="mb-2">
+                                <img src="@Model.ImageUrl" alt="Current" style="max-height: 120px; border-radius: 10px; border: 2px solid var(--surface-border);" />
+                                <span class="ms-2 text-muted" style="font-size: 0.8rem;">Ảnh hiện tại</span>
+                            </div>
+                        }
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label" style="font-size: 0.75rem; text-transform: none; letter-spacing: 0;">Upload Ảnh Mới</label>
+                                <input type="file" name="ImageFile" class="form-control" accept="image/*" id="imageFileInput" />
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="ImageUrl" class="form-label" style="font-size: 0.75rem; text-transform: none; letter-spacing: 0;">Hoặc nhập URL ảnh</label>
+                                <input asp-for="ImageUrl" class="form-control" id="imageUrlInput" />
+                            </div>
+                        </div>
+                        <div id="imagePreview" class="mt-2" style="display:none;">
+                            <img id="previewImg" src="" alt="Preview" style="max-height: 150px; border-radius: 10px; border: 2px solid var(--surface-border);" />
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Lưu Thay Đổi
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        document.getElementById('imageFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    document.getElementById('previewImg').src = ev.target.result;
+                    document.getElementById('imagePreview').style.display = 'block';
+                    document.getElementById('imageUrlInput').value = '';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        document.getElementById('imageUrlInput').addEventListener('input', function(e) {
+            const url = e.target.value.trim();
+            if (url) {
+                document.getElementById('previewImg').src = url;
+                document.getElementById('imagePreview').style.display = 'block';
+            } else {
+                document.getElementById('imagePreview').style.display = 'none';
+            }
+        });
+
+        // Generate random EAN-13 barcode
+        function generateBarcode() {
+            let digits = '893';
+            for (let i = 0; i < 9; i++) digits += Math.floor(Math.random() * 10);
+            let sum = 0;
+            for (let i = 0; i < 12; i++) {
+                sum += parseInt(digits[i]) * (i % 2 === 0 ? 1 : 3);
+            }
+            const checkDigit = (10 - (sum % 10)) % 10;
+            document.getElementById('barcodeInput').value = digits + checkDigit;
+        }
+    </script>
+}

@@ -1,0 +1,625 @@
+@{
+    ViewData["Title"] = "Nhập Kho Mới";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-warehouse me-2 text-success"></i>Nhập Kho Mới</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Lịch Sử Nhập Kho
+    </a>
+</div>
+
+@Html.AntiForgeryToken()
+
+<div class="stock-import-wrapper">
+    <!-- LEFT: Product List -->
+    <div class="stock-products-panel">
+        <div class="stock-search-bar">
+            <div style="position:relative;flex:1;">
+                <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);"></i>
+                <input type="text" id="productSearch" class="form-control" placeholder="Tìm kiếm sản phẩm..." style="padding-left:36px;" autocomplete="off" />
+            </div>
+            <select id="stockFilter" class="form-select form-select-sm" style="width:auto;min-width:160px;">
+                <option value="all">📦 Tất cả</option>
+                <option value="low">⚠️ Sắp hết (≤10)</option>
+                <option value="critical">🔴 Nghiêm trọng (≤3)</option>
+                <option value="out">❌ Hết hàng (=0)</option>
+            </select>
+        </div>
+
+        <div class="stock-product-list" id="productList">
+            <div class="text-center p-4 text-muted">
+                <i class="fas fa-spinner fa-spin fa-2x"></i>
+                <p class="mt-2">Đang tải danh sách...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- RIGHT: Import Cart -->
+    <div class="stock-cart-panel">
+        <div class="stock-cart-header">
+            <h5><i class="fas fa-clipboard-list me-2"></i>Phiếu Nhập Kho</h5>
+            <span class="badge" style="background:rgba(255,255,255,0.2);font-size:0.8rem;" id="cartCount">0 SP</span>
+        </div>
+
+        <!-- Supplier Selection -->
+        <div style="padding:1rem 1.25rem;border-bottom:1px solid var(--surface-border);">
+            <label style="font-weight:700;font-size:0.7rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.35rem;display:block;">
+                <i class="fas fa-truck text-warning me-1"></i>Nhà Cung Cấp
+            </label>
+            <select id="supplierSelect" class="form-select form-select-sm" asp-items="ViewBag.SupplierId">
+                <option value="">-- Chọn NCC (tùy chọn) --</option>
+            </select>
+        </div>
+
+        <!-- Cart Items -->
+        <div class="stock-cart-body" id="cartBody">
+            <div class="empty-state" id="emptyCart">
+                <i class="fas fa-boxes"></i>
+                <p>Chưa có sản phẩm nào<br /><small>Bấm vào sản phẩm bên trái để thêm</small></p>
+            </div>
+        </div>
+
+        <!-- Cart Footer -->
+        <div class="stock-cart-footer">
+            <div class="mb-3">
+                <label style="font-weight:700;font-size:0.7rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.35rem;display:block;">
+                    <i class="fas fa-sticky-note text-muted me-1"></i>Ghi Chú
+                </label>
+                <input type="text" id="importNote" class="form-control form-control-sm" placeholder="Ghi chú cho đợt nhập kho (tùy chọn)" />
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mb-3" style="padding:0.6rem 0.8rem;background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(6,182,212,0.08));border-radius:8px;">
+                <span style="font-weight:600;font-size:0.85rem;color:var(--text-secondary);">
+                    <i class="fas fa-calculator me-1"></i>Tổng giá trị nhập:
+                </span>
+                <span id="totalImportValue" style="font-weight:800;font-size:1.1rem;color:var(--primary);">0 ₫</span>
+            </div>
+
+            <button class="btn-import-confirm" onclick="submitImport()" id="confirmBtn" disabled>
+                <i class="fas fa-check-circle me-2"></i>XÁC NHẬN NHẬP KHO
+            </button>
+        </div>
+    </div>
+</div>
+
+<style>
+    .stock-import-wrapper {
+        display: flex;
+        gap: 1rem;
+        height: calc(100vh - 160px);
+    }
+
+    .stock-products-panel {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        background: var(--surface);
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--surface-border);
+        box-shadow: var(--shadow-sm);
+    }
+
+    .stock-search-bar {
+        padding: 1rem;
+        border-bottom: 1px solid var(--surface-border);
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    .stock-product-list {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0.5rem;
+    }
+
+    .stock-product-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        border-radius: var(--radius-md);
+        cursor: pointer;
+        transition: all var(--transition-fast);
+        border: 2px solid transparent;
+        margin-bottom: 2px;
+    }
+
+    .stock-product-item:hover {
+        background: var(--primary-glow);
+        border-color: var(--primary-light);
+    }
+
+    .stock-product-item:active {
+        transform: scale(0.98);
+    }
+
+    .stock-product-item.in-cart {
+        background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(6,182,212,0.08));
+        border-color: rgba(16,185,129,0.3);
+    }
+
+    .stock-product-thumb {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        object-fit: cover;
+        border: 1px solid var(--surface-border);
+        flex-shrink: 0;
+    }
+
+    .stock-product-thumb-placeholder {
+        width: 40px;
+        height: 40px;
+        border-radius: 8px;
+        background: var(--surface-alt);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        flex-shrink: 0;
+    }
+
+    .stock-product-info {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .stock-product-name {
+        font-weight: 600;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .stock-product-meta {
+        font-size: 0.7rem;
+        color: var(--text-muted);
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    .stock-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 50px;
+    }
+
+    .stock-badge-ok { background: var(--success-light); color: #065f46; }
+    .stock-badge-low { background: var(--warning-light); color: #92400e; }
+    .stock-badge-out { background: var(--danger-light); color: #991b1b; }
+
+    /* Cart Panel */
+    .stock-cart-panel {
+        width: 420px;
+        min-width: 420px;
+        display: flex;
+        flex-direction: column;
+        background: var(--surface);
+        border-radius: var(--radius-lg);
+        border: 1px solid var(--surface-border);
+        box-shadow: var(--shadow-md);
+        overflow: hidden;
+    }
+
+    .stock-cart-header {
+        background: var(--sidebar-bg);
+        color: white;
+        padding: 1rem 1.25rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .stock-cart-header h5 {
+        margin: 0;
+        font-weight: 700;
+        font-size: 1rem;
+    }
+
+    .stock-cart-body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 0;
+    }
+
+    .stock-cart-footer {
+        border-top: 2px solid var(--surface-border);
+        padding: 1rem 1.25rem;
+        background: var(--surface-alt);
+    }
+
+    .stock-cart-item {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid var(--surface-border);
+        transition: background var(--transition-fast);
+    }
+
+    .stock-cart-item:hover {
+        background: rgba(99,102,241,0.03);
+    }
+
+    .stock-cart-item-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .stock-cart-item-name {
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: var(--text-primary);
+        flex: 1;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .stock-cart-item-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .stock-cart-input-group {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+
+    .stock-cart-input-group label {
+        font-size: 0.7rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+        white-space: nowrap;
+    }
+
+    .stock-cart-input-group input {
+        width: 90px;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.8rem;
+        font-weight: 700;
+        border: 1.5px solid var(--surface-border);
+        border-radius: 6px;
+        text-align: right;
+        font-family: 'Inter', sans-serif;
+    }
+
+    .stock-cart-input-group input:focus {
+        border-color: var(--primary);
+        outline: none;
+        box-shadow: 0 0 0 3px var(--primary-glow);
+    }
+
+    .stock-cart-subtotal {
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        text-align: right;
+    }
+
+    .btn-import-confirm {
+        width: 100%;
+        padding: 0.85rem;
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: white;
+        border: none;
+        border-radius: var(--radius-md);
+        font-family: 'Inter', sans-serif;
+        font-weight: 800;
+        font-size: 1rem;
+        letter-spacing: 0.03em;
+        cursor: pointer;
+        transition: all var(--transition-normal);
+        box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-import-confirm:hover:not(:disabled) {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+    }
+
+    .btn-import-confirm:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none;
+    }
+
+    @@media (max-width: 992px) {
+        .stock-import-wrapper {
+            flex-direction: column;
+            height: auto;
+        }
+        .stock-cart-panel {
+            width: 100%;
+            min-width: auto;
+        }
+    }
+</style>
+
+@section Scripts {
+    <script>
+        let allProducts = [];
+        let importCart = []; // { productId, name, quantity, costPrice, currentStock }
+
+        // ===== Load Products =====
+        async function loadProducts() {
+            try {
+                const res = await fetch('/StockImports/GetProducts');
+                allProducts = await res.json();
+                renderProducts(allProducts);
+            } catch (err) {
+                console.error('Error loading products:', err);
+            }
+        }
+
+        function renderProducts(products) {
+            const list = document.getElementById('productList');
+            if (products.length === 0) {
+                list.innerHTML = '<div class="empty-state"><i class="fas fa-search"></i><p>Không tìm thấy sản phẩm</p></div>';
+                return;
+            }
+
+            list.innerHTML = products.map(p => {
+                const inCart = importCart.some(c => c.productId === p.id);
+                const stockClass = p.stockQuantity > 10 ? 'stock-badge-ok' : p.stockQuantity > 0 ? 'stock-badge-low' : 'stock-badge-out';
+                const stockLabel = p.stockQuantity > 10 ? 'Đủ hàng' : p.stockQuantity > 0 ? 'Sắp hết' : 'Hết hàng';
+
+                return `
+                <div class="stock-product-item ${inCart ? 'in-cart' : ''}" onclick="addToImport(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.costPrice}, ${p.stockQuantity})">
+                    ${p.imageUrl
+                        ? `<img src="${p.imageUrl}" class="stock-product-thumb" alt="" onerror="this.style.display='none'">`
+                        : `<div class="stock-product-thumb-placeholder"><i class="fas fa-box"></i></div>`}
+                    <div class="stock-product-info">
+                        <div class="stock-product-name">${p.name}</div>
+                        <div class="stock-product-meta">
+                            <span>Giá bán: <strong>${p.price.toLocaleString()}₫</strong></span>
+                            <span>Giá gốc: <strong>${p.costPrice > 0 ? p.costPrice.toLocaleString() + '₫' : 'N/A'}</strong></span>
+                        </div>
+                    </div>
+                    <div style="text-align:right;flex-shrink:0;">
+                        <div class="stock-badge ${stockClass}">
+                            <i class="fas fa-cubes"></i> ${p.stockQuantity}
+                        </div>
+                        <div style="font-size:0.6rem;color:var(--text-muted);margin-top:2px;">${stockLabel}</div>
+                    </div>
+                    ${inCart ? '<i class="fas fa-check-circle" style="color:var(--success);font-size:1.1rem;flex-shrink:0;"></i>' : ''}
+                </div>`;
+            }).join('');
+        }
+
+        // ===== Search & Filter =====
+        function getFilteredProducts() {
+            const q = document.getElementById('productSearch').value.toLowerCase();
+            const stockMode = document.getElementById('stockFilter').value;
+            return allProducts.filter(p => {
+                const nameMatch = p.name.toLowerCase().includes(q);
+                if (!nameMatch) return false;
+                switch (stockMode) {
+                    case 'low': return p.stockQuantity <= 10;
+                    case 'critical': return p.stockQuantity <= 3;
+                    case 'out': return p.stockQuantity === 0;
+                    default: return true;
+                }
+            });
+        }
+
+        document.getElementById('productSearch').addEventListener('input', function() {
+            renderProducts(getFilteredProducts());
+        });
+
+        document.getElementById('stockFilter').addEventListener('change', function() {
+            renderProducts(getFilteredProducts());
+        });
+
+        // ===== Cart Management =====
+        function addToImport(id, name, costPrice, currentStock) {
+            const existing = importCart.find(c => c.productId === id);
+            if (existing) {
+                // Remove from cart if already added (toggle)
+                importCart = importCart.filter(c => c.productId !== id);
+            } else {
+                importCart.push({
+                    productId: id,
+                    name: name,
+                    quantity: 1,
+                    costPrice: costPrice || 0,
+                    currentStock: currentStock
+                });
+            }
+            renderCart();
+            renderProducts(getFilteredProducts());
+        }
+
+        function removeFromCart(id) {
+            importCart = importCart.filter(c => c.productId !== id);
+            renderCart();
+            renderProducts(getFilteredProducts());
+        }
+
+        function updateCartItem(id, field, value) {
+            const item = importCart.find(c => c.productId === id);
+            if (item) {
+                item[field] = parseFloat(value) || 0;
+                updateTotals();
+            }
+        }
+
+        function renderCart() {
+            const body = document.getElementById('cartBody');
+            const confirmBtn = document.getElementById('confirmBtn');
+
+            if (importCart.length === 0) {
+                body.innerHTML = '<div class="empty-state" id="emptyCart"><i class="fas fa-boxes"></i><p>Chưa có sản phẩm nào<br/><small>Bấm vào sản phẩm bên trái để thêm</small></p></div>';
+                confirmBtn.disabled = true;
+                document.getElementById('cartCount').textContent = '0 SP';
+                document.getElementById('totalImportValue').textContent = '0 ₫';
+                return;
+            }
+
+            confirmBtn.disabled = false;
+            document.getElementById('cartCount').textContent = importCart.length + ' SP';
+
+            body.innerHTML = importCart.map((item, idx) => {
+                const subtotal = item.quantity * item.costPrice;
+                return `
+                <div class="stock-cart-item">
+                    <div class="stock-cart-item-header">
+                        <div class="stock-cart-item-name" title="${item.name}">
+                            <span style="color:var(--primary);font-weight:800;margin-right:4px;">${idx + 1}.</span>${item.name}
+                        </div>
+                        <button onclick="removeFromCart(${item.productId})" style="background:none;border:none;color:var(--danger);cursor:pointer;padding:2px 6px;" title="Xóa">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="stock-cart-item-controls">
+                        <div class="stock-cart-input-group">
+                            <label>SL nhập:</label>
+                            <input type="number" min="1" value="${item.quantity}"
+                                   onchange="updateCartItem(${item.productId}, 'quantity', this.value)"
+                                   oninput="updateCartItem(${item.productId}, 'quantity', this.value)" />
+                        </div>
+                        <div class="stock-cart-input-group">
+                            <label>Đơn giá:</label>
+                            <input type="number" min="0" value="${item.costPrice}"
+                                   onchange="updateCartItem(${item.productId}, 'costPrice', this.value)"
+                                   oninput="updateCartItem(${item.productId}, 'costPrice', this.value)" />
+                        </div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                        <span style="font-size:0.7rem;color:var(--text-muted);">Tồn kho hiện tại: <strong>${item.currentStock}</strong></span>
+                        <span class="stock-cart-subtotal">= <strong style="color:var(--primary);">${subtotal.toLocaleString()} ₫</strong></span>
+                    </div>
+                </div>`;
+            }).join('');
+
+            updateTotals();
+        }
+
+        function updateTotals() {
+            const total = importCart.reduce((sum, item) => sum + (item.quantity * item.costPrice), 0);
+            document.getElementById('totalImportValue').textContent = total.toLocaleString() + ' ₫';
+        }
+
+        // ===== Submit Import =====
+        async function submitImport() {
+            if (importCart.length === 0) return;
+
+            const btn = document.getElementById('confirmBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Đang xử lý...';
+
+            const request = {
+                supplierId: parseInt(document.getElementById('supplierSelect').value) || null,
+                note: document.getElementById('importNote').value.trim() || null,
+                items: importCart.map(c => ({
+                    productId: c.productId,
+                    quantity: c.quantity,
+                    costPrice: c.costPrice
+                }))
+            };
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            try {
+                const res = await fetch('/StockImports/BatchImport', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'RequestVerificationToken': token
+                    },
+                    body: JSON.stringify(request)
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    showToast('✅ ' + data.message);
+                    importCart = [];
+                    renderCart();
+                    // Reload products to reflect new stock
+                    await loadProducts();
+                } else {
+                    const err = await res.text();
+                    showToast('❌ ' + err, true);
+                }
+            } catch (e) {
+                showToast('❌ Lỗi kết nối', true);
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check-circle me-2"></i>XÁC NHẬN NHẬP KHO';
+        }
+
+        function showToast(message, isError = false) {
+            // Ensure toast container exists
+            let container = document.getElementById('toastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.style.cssText = 'position:fixed;top:20px;right:20px;z-index:99999;display:flex;flex-direction:column;gap:10px;pointer-events:none;max-width:450px;';
+                document.body.appendChild(container);
+            }
+
+            const el = document.createElement('div');
+            el.style.cssText = `pointer-events:auto;padding:12px 20px;border-radius:10px;font-family:Inter,sans-serif;font-weight:600;font-size:0.9rem;color:white;background:${isError ? '#ef4444' : '#10b981'};box-shadow:0 8px 24px rgba(0,0,0,0.15);transform:translateX(120%);transition:transform 0.35s cubic-bezier(0.21,1.02,0.73,1),opacity 0.3s ease;opacity:1;`;
+            el.innerText = message;
+            container.appendChild(el);
+
+            // Slide in
+            requestAnimationFrame(() => {
+                el.style.transform = 'translateX(0)';
+            });
+
+            // Auto dismiss
+            setTimeout(() => {
+                el.style.transform = 'translateX(120%)';
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 350);
+            }, 4000);
+        }
+
+        // ===== Prefill from InventoryAlerts =====
+        function prefillFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const prefillIds = params.get('prefill');
+            if (!prefillIds) return;
+
+            const ids = prefillIds.split(',').map(id => parseInt(id)).filter(id => !isNaN(id));
+            if (ids.length === 0) return;
+
+            ids.forEach(id => {
+                const product = allProducts.find(p => p.id === id);
+                if (product && !importCart.some(c => c.productId === id)) {
+                    importCart.push({
+                        productId: product.id,
+                        name: product.name,
+                        quantity: 1,
+                        costPrice: product.costPrice || 0,
+                        currentStock: product.stockQuantity
+                    });
+                }
+            });
+
+            if (importCart.length > 0) {
+                renderCart();
+                renderProducts(getFilteredProducts());
+                // Auto-select the low stock filter to show relevant products
+                document.getElementById('stockFilter').value = 'low';
+                renderProducts(getFilteredProducts());
+                showToast(`✅ Đã thêm nhanh ${importCart.length} sản phẩm cần nhập kho`);
+            }
+        }
+
+        // ===== Init =====
+        loadProducts().then(() => prefillFromUrl());
+    </script>
+}

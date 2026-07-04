@@ -1,0 +1,105 @@
+@model SmartPOS.Controllers.ProfileViewModel
+
+@{
+    ViewData["Title"] = "Hồ Sơ Cá Nhân";
+    var role = ViewBag.Role as string ?? "User";
+    var userName = ViewBag.UserName as string ?? "";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-user-circle me-2" style="color:#8b5cf6;"></i>Hồ Sơ Cá Nhân</h1>
+    <a asp-action="ChangePassword" class="btn btn-outline-secondary">
+        <i class="fas fa-key me-1"></i>Đổi Mật Khẩu
+    </a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(16,185,129,0.12);color:#10b981;">
+        <i class="fas fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-4 animate-in">
+        <div class="card h-100">
+            <div class="card-body text-center" style="padding:2rem;">
+                <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#06b6d4);display:flex;align-items:center;justify-content:center;color:white;font-size:2rem;font-weight:800;margin:0 auto 1rem;">
+                    <i class="fas fa-user"></i>
+                </div>
+                <h4 style="font-weight:700;margin-bottom:0.25rem;">@(Model.FullName ?? userName)</h4>
+                <div style="color:var(--text-muted);font-size:0.85rem;margin-bottom:0.5rem;">@Model.Email</div>
+                <span class="badge @(role == "Admin" ? "bg-primary" : "bg-info")" style="font-size:0.8rem;padding:0.4rem 0.8rem;">
+                    @(role == "Admin" ? "⚡ Quản Trị Viên" : "👤 Nhân Viên")
+                </span>
+
+                <hr style="border-color:var(--surface-border);margin:1.5rem 0;" />
+
+                <div style="text-align:left;font-size:0.85rem;">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span style="color:var(--text-muted);"><i class="fas fa-at me-1"></i>Tài khoản</span>
+                        <span style="font-weight:600;">@userName</span>
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.PhoneNumber))
+                    {
+                        <div class="d-flex justify-content-between mb-2">
+                            <span style="color:var(--text-muted);"><i class="fas fa-phone me-1"></i>Điện thoại</span>
+                            <span style="font-weight:600;">@Model.PhoneNumber</span>
+                        </div>
+                    }
+                    <div class="d-flex justify-content-between">
+                        <span style="color:var(--text-muted);"><i class="fas fa-shield-alt me-1"></i>Vai trò</span>
+                        <span style="font-weight:600;color:var(--primary);">@role</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8 animate-in">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-edit text-primary"></i>
+                <span style="font-weight:700;">Chỉnh Sửa Thông Tin</span>
+            </div>
+            <div class="card-body">
+                <form method="post" asp-action="Index">
+                    <div asp-validation-summary="All" class="text-danger mb-3" style="font-size:0.85rem;"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="FullName" class="form-label">
+                            <i class="fas fa-user me-1 text-primary"></i>Họ Tên
+                        </label>
+                        <input asp-for="FullName" class="form-control" placeholder="Nhập họ tên đầy đủ" />
+                        <span asp-validation-for="FullName" class="text-danger" style="font-size:0.8rem;"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">
+                            <i class="fas fa-envelope me-1 text-info"></i>Email
+                        </label>
+                        <input class="form-control" value="@Model.Email" disabled style="opacity:0.7;" />
+                        <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.25rem;">
+                            Email không thể thay đổi
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="PhoneNumber" class="form-label">
+                            <i class="fas fa-phone me-1 text-success"></i>Số Điện Thoại
+                        </label>
+                        <input asp-for="PhoneNumber" class="form-control" placeholder="VD: 0901 234 567" />
+                        <span asp-validation-for="PhoneNumber" class="text-danger" style="font-size:0.8rem;"></span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i>Lưu Thay Đổi
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

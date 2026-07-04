@@ -1,0 +1,200 @@
+@model SmartPOS.Models.Customer
+
+@{
+    ViewData["Title"] = "Lịch Sử Mua Hàng - " + Model.Name;
+    var orders = ViewBag.Orders as List<SmartPOS.Models.Order> ?? new List<SmartPOS.Models.Order>();
+    var totalSpent = (decimal)(ViewBag.TotalSpent ?? 0m);
+    var orderCount = (int)(ViewBag.OrderCount ?? 0);
+    var completedCount = (int)(ViewBag.CompletedCount ?? 0);
+    var avgOrderValue = (decimal)(ViewBag.AvgOrderValue ?? 0m);
+    var totalPointsEarned = (decimal)(ViewBag.TotalPointsEarned ?? 0m);
+    var totalPointsUsed = (decimal)(ViewBag.TotalPointsUsed ?? 0m);
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-user-circle me-2 text-info"></i>@Model.Name</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Quay Lại
+    </a>
+</div>
+
+<!-- Customer Profile Card -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-4 animate-in">
+        <div class="card h-100">
+            <div class="card-body text-center" style="padding:2rem;">
+                <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#06b6d4);display:flex;align-items:center;justify-content:center;color:white;font-size:2rem;font-weight:800;margin:0 auto 1rem;">
+                    @Model.Name[0]
+                </div>
+                <h4 style="font-weight:700;margin-bottom:0.25rem;">@Model.Name</h4>
+                @if (!string.IsNullOrEmpty(Model.Phone))
+                {
+                    <div style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:0.15rem;">
+                        <i class="fas fa-phone-alt me-1"></i>@Model.Phone
+                    </div>
+                }
+                @if (!string.IsNullOrEmpty(Model.Address))
+                {
+                    <div style="color:var(--text-muted);font-size:0.85rem;">
+                        <i class="fas fa-map-marker-alt me-1"></i>@Model.Address
+                    </div>
+                }
+
+                <hr style="border-color:var(--surface-border);margin:1rem 0;" />
+
+                <div style="background:linear-gradient(135deg,rgba(99,102,241,0.1),rgba(6,182,212,0.1));border-radius:12px;padding:1rem;">
+                    <div style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:0.5rem;">
+                        <i class="fas fa-coins text-warning me-1"></i>Điểm Tích Lũy Hiện Tại
+                    </div>
+                    <div style="font-size:2rem;font-weight:800;color:var(--primary);">
+                        @Math.Floor(Model.LoyaltyPoints)
+                    </div>
+                    <div style="font-size:0.75rem;color:var(--text-muted);">
+                        điểm (≈ @((Model.LoyaltyPoints * 100).ToString("N0"))₫ giảm giá)
+                    </div>
+                </div>
+
+                <div class="row g-2 mt-3" style="font-size:0.75rem;">
+                    <div class="col-6">
+                        <div style="background:var(--surface-alt);border-radius:8px;padding:0.5rem;">
+                            <div style="color:var(--success);font-weight:700;">+@Math.Floor(totalPointsEarned)</div>
+                            <div style="color:var(--text-muted);">Tổng tích lũy</div>
+                        </div>
+                    </div>
+                    <div class="col-6">
+                        <div style="background:var(--surface-alt);border-radius:8px;padding:0.5rem;">
+                            <div style="color:var(--primary);font-weight:700;">-@Math.Floor(totalPointsUsed)</div>
+                            <div style="color:var(--text-muted);">Đã sử dụng</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <!-- Stats Cards -->
+        <div class="row g-3 mb-3">
+            <div class="col-sm-6 col-xl-3 animate-in">
+                <div class="stat-card stat-revenue">
+                    <div class="stat-icon"><i class="fas fa-coins"></i></div>
+                    <div class="stat-value" style="font-size:1.1rem;">@totalSpent.ToString("N0") ₫</div>
+                    <div class="stat-label">Tổng Chi Tiêu</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3 animate-in">
+                <div class="stat-card stat-orders">
+                    <div class="stat-icon"><i class="fas fa-receipt"></i></div>
+                    <div class="stat-value">@orderCount</div>
+                    <div class="stat-label">Tổng Đơn Hàng</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3 animate-in">
+                <div class="stat-card stat-products">
+                    <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+                    <div class="stat-value">@completedCount</div>
+                    <div class="stat-label">Đơn Hoàn Thành</div>
+                </div>
+            </div>
+            <div class="col-sm-6 col-xl-3 animate-in">
+                <div class="stat-card stat-customers">
+                    <div class="stat-icon"><i class="fas fa-calculator"></i></div>
+                    <div class="stat-value" style="font-size:1.1rem;">@avgOrderValue.ToString("N0") ₫</div>
+                    <div class="stat-label">TB / Đơn</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Purchase History Table -->
+        <div class="card animate-in">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-history text-info"></i>
+                <span style="font-weight:700;">Lịch Sử Đơn Hàng</span>
+                <span class="badge bg-info ms-auto">@orders.Count đơn</span>
+            </div>
+            <div class="card-body p-0">
+                @if (orders.Any())
+                {
+                    <div class="table-container">
+                        <table class="table mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Mã ĐH</th>
+                                    <th>Ngày Đặt</th>
+                                    <th>Thanh Toán</th>
+                                    <th>Tổng Tiền</th>
+                                    <th>Điểm</th>
+                                    <th>Trạng Thái</th>
+                                    <th style="width:90px;">Xem</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var order in orders)
+                                {
+                                    <tr style="@(order.Status == "Cancelled" ? "opacity:0.6;" : "")">
+                                        <td><strong>#@order.Id</strong></td>
+                                        <td>
+                                            <div>@order.OrderDate.ToString("dd/MM/yyyy")</div>
+                                            <small class="text-muted">@order.OrderDate.ToString("HH:mm")</small>
+                                        </td>
+                                        <td>
+                                            @{
+                                                var pmIcon = order.PaymentMethod switch
+                                                {
+                                                    "BankTransfer" => "fa-university",
+                                                    "Card" => "fa-credit-card",
+                                                    _ => "fa-money-bill-wave"
+                                                };
+                                                var pmLabel = order.PaymentMethod switch
+                                                {
+                                                    "BankTransfer" => "Chuyển khoản",
+                                                    "Card" => "Thẻ",
+                                                    _ => "Tiền mặt"
+                                                };
+                                            }
+                                            <span style="font-size:0.8rem;">
+                                                <i class="fas @pmIcon text-muted me-1"></i>@pmLabel
+                                            </span>
+                                        </td>
+                                        <td style="font-weight:700;color:var(--success);">@order.TotalAmount.ToString("N0") ₫</td>
+                                        <td>
+                                            @if (order.PointsEarned > 0)
+                                            {
+                                                <span style="font-size:0.75rem;color:var(--success);font-weight:600;">+@Math.Floor(order.PointsEarned)</span>
+                                            }
+                                            @if (order.PointsUsed > 0)
+                                            {
+                                                <span style="font-size:0.75rem;color:var(--primary);font-weight:600;">-@Math.Floor(order.PointsUsed)</span>
+                                            }
+                                            @if (order.PointsEarned == 0 && order.PointsUsed == 0)
+                                            {
+                                                <span class="text-muted" style="font-size:0.75rem;">—</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <span class="badge @(order.Status == "Completed" ? "bg-success" : order.Status == "Cancelled" ? "bg-danger" : "bg-warning")">
+                                                @(order.Status == "Completed" ? "✓" : order.Status == "Cancelled" ? "✗" : order.Status)
+                                            </span>
+                                        </td>
+                                        <td>
+                                            <a asp-controller="Orders" asp-action="Details" asp-route-id="@order.Id" class="btn btn-sm btn-info">
+                                                <i class="fas fa-eye"></i>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state" style="padding:2rem;">
+                        <i class="fas fa-shopping-bag"></i>
+                        <p>Khách hàng chưa có đơn hàng nào<br/><small>Đơn hàng sẽ xuất hiện khi khách mua hàng tại POS</small></p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,164 @@
+@model SmartPOS.Models.Promotion
+
+@{
+    ViewData["Title"] = "Thêm Khuyến Mãi";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-plus-circle me-2 text-success"></i>Thêm Khuyến Mãi</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i>Quay Lại
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-7 animate-in">
+        <div class="card">
+            <div class="card-body p-4">
+                <form asp-action="Create">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label">
+                            <i class="fas fa-tag me-1 text-warning"></i>Tên Khuyến Mãi <span class="text-danger">*</span>
+                        </label>
+                        <input asp-for="Name" class="form-control" placeholder="VD: Giảm 10% cuối tuần" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Description" class="form-label">
+                            <i class="fas fa-info-circle me-1 text-muted"></i>Mô Tả
+                        </label>
+                        <textarea asp-for="Description" class="form-control" rows="2" placeholder="Mô tả chi tiết chương trình (tùy chọn)"></textarea>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="DiscountType" class="form-label">
+                                <i class="fas fa-sliders-h me-1 text-primary"></i>Loại Giảm Giá <span class="text-danger">*</span>
+                            </label>
+                            <select asp-for="DiscountType" class="form-select" id="discountTypeSelect">
+                                <option value="Percentage">Giảm theo % (Phần trăm)</option>
+                                <option value="FixedAmount">Giảm số tiền cố định (VNĐ)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="DiscountValue" class="form-label">
+                                <i class="fas fa-coins me-1 text-warning"></i>Giá Trị Giảm <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <input asp-for="DiscountValue" class="form-control" type="number" step="0.01" min="0" placeholder="10" />
+                                <span class="input-group-text" id="discountUnit">%</span>
+                            </div>
+                            <span asp-validation-for="DiscountValue" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="MinOrderAmount" class="form-label">
+                                <i class="fas fa-shopping-cart me-1 text-info"></i>Đơn Tối Thiểu
+                            </label>
+                            <div class="input-group">
+                                <input asp-for="MinOrderAmount" class="form-control" type="number" step="1000" min="0" placeholder="0" />
+                                <span class="input-group-text">₫</span>
+                            </div>
+                            <div class="form-text">0 = Không yêu cầu</div>
+                        </div>
+                        <div class="col-md-6" id="maxDiscountGroup">
+                            <label asp-for="MaxDiscountAmount" class="form-label">
+                                <i class="fas fa-hand-holding-usd me-1 text-danger"></i>Giảm Tối Đa
+                            </label>
+                            <div class="input-group">
+                                <input asp-for="MaxDiscountAmount" class="form-control" type="number" step="1000" min="0" placeholder="0" />
+                                <span class="input-group-text">₫</span>
+                            </div>
+                            <div class="form-text">0 = Không giới hạn</div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="StartDate" class="form-label">
+                                <i class="fas fa-calendar-alt me-1 text-success"></i>Ngày Bắt Đầu <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="StartDate" class="form-control" type="date" />
+                            <span asp-validation-for="StartDate" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="EndDate" class="form-label">
+                                <i class="fas fa-calendar-times me-1 text-danger"></i>Ngày Kết Thúc <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="EndDate" class="form-control" type="date" />
+                            <span asp-validation-for="EndDate" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="form-check form-switch">
+                            <input asp-for="IsActive" class="form-check-input" type="checkbox" role="switch" checked />
+                            <label asp-for="IsActive" class="form-check-label">
+                                <i class="fas fa-power-off me-1"></i>Kích hoạt ngay
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Preview Card -->
+                    <div class="card mb-4" style="background:linear-gradient(135deg,rgba(245,158,11,0.08),rgba(239,68,68,0.08));border:1px dashed rgba(245,158,11,0.3);">
+                        <div class="card-body py-3">
+                            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:0.5rem;">
+                                <i class="fas fa-eye me-1"></i>Xem trước hiệu ứng
+                            </div>
+                            <div id="previewPromo" style="font-size:0.9rem;">
+                                <strong>Giảm <span id="pvValue">10</span><span id="pvUnit">%</span></strong>
+                                <span id="pvMinOrder"></span>
+                                <span id="pvMaxDiscount"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i>Lưu Khuyến Mãi
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+    <script>
+        const typeSelect = document.getElementById('discountTypeSelect');
+        const unitSpan = document.getElementById('discountUnit');
+        const maxGroup = document.getElementById('maxDiscountGroup');
+
+        function updateUI() {
+            const isPercent = typeSelect.value === 'Percentage';
+            unitSpan.textContent = isPercent ? '%' : '₫';
+            maxGroup.style.display = isPercent ? '' : 'none';
+            updatePreview();
+        }
+
+        function updatePreview() {
+            const val = document.querySelector('[name="DiscountValue"]').value || '0';
+            const isPercent = typeSelect.value === 'Percentage';
+            document.getElementById('pvValue').textContent = val;
+            document.getElementById('pvUnit').textContent = isPercent ? '%' : '₫';
+
+            const min = parseFloat(document.querySelector('[name="MinOrderAmount"]').value) || 0;
+            document.getElementById('pvMinOrder').textContent = min > 0 ? ` cho đơn từ ${min.toLocaleString('vi-VN')}₫` : '';
+
+            const max = parseFloat(document.querySelector('[name="MaxDiscountAmount"]').value) || 0;
+            document.getElementById('pvMaxDiscount').textContent = (max > 0 && isPercent) ? ` (tối đa ${max.toLocaleString('vi-VN')}₫)` : '';
+        }
+
+        typeSelect.addEventListener('change', updateUI);
+        document.querySelectorAll('input[type="number"]').forEach(el => el.addEventListener('input', updatePreview));
+        updateUI();
+    </script>
+}

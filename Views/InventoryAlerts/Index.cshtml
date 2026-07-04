@@ -1,0 +1,285 @@
+@{
+    ViewData["Title"] = "Cảnh Báo Tồn Kho";
+    var threshold = (int)ViewBag.Threshold;
+    var outOfStock = ViewBag.OutOfStock as List<SmartPOS.Models.Product>;
+    var critical = ViewBag.Critical as List<SmartPOS.Models.Product>;
+    var low = ViewBag.Low as List<SmartPOS.Models.Product>;
+    var totalAlerts = (int)ViewBag.TotalAlerts;
+    var categories = ViewBag.Categories as Dictionary<int, string>;
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-exclamation-triangle me-2" style="color:#f59e0b;"></i>Cảnh Báo Tồn Kho</h1>
+    <div class="d-flex align-items-center gap-2">
+        <form method="get" class="d-flex align-items-center gap-2">
+            <label style="font-size:0.8rem;font-weight:600;color:var(--text-secondary);white-space:nowrap;">
+                <i class="fas fa-sliders-h me-1"></i>Ngưỡng:
+            </label>
+            <input type="number" name="threshold" value="@threshold" min="1" max="100" class="form-control form-control-sm" style="width:80px;" />
+            <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-filter me-1"></i>Lọc</button>
+        </form>
+        @if (totalAlerts > 0)
+        {
+            <button type="button" class="btn btn-sm btn-success" id="btnQuickImport" onclick="quickImportAll()" style="white-space:nowrap;">
+                <i class="fas fa-bolt me-1"></i>Nhập Hàng Nhanh <span class="badge bg-light text-dark ms-1" id="quickImportCount">@totalAlerts</span>
+            </button>
+        }
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card animate-in" style="border-left:3px solid #ef4444;">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div style="width:48px;height:48px;border-radius:12px;background:rgba(239,68,68,0.12);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-times-circle" style="color:#ef4444;font-size:1.3rem;"></i>
+                </div>
+                <div>
+                    <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;">Hết Hàng</div>
+                    <div style="font-size:2rem;font-weight:800;color:#ef4444;">@outOfStock!.Count</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card animate-in" style="border-left:3px solid #f59e0b;animation-delay:0.1s;">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div style="width:48px;height:48px;border-radius:12px;background:rgba(245,158,11,0.12);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-exclamation-triangle" style="color:#f59e0b;font-size:1.3rem;"></i>
+                </div>
+                <div>
+                    <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;">Nghiêm Trọng (≤3)</div>
+                    <div style="font-size:2rem;font-weight:800;color:#f59e0b;">@critical!.Count</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card animate-in" style="border-left:3px solid #06b6d4;animation-delay:0.2s;">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div style="width:48px;height:48px;border-radius:12px;background:rgba(6,182,212,0.12);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-battery-quarter" style="color:#06b6d4;font-size:1.3rem;"></i>
+                </div>
+                <div>
+                    <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;">Sắp Hết (≤@threshold)</div>
+                    <div style="font-size:2rem;font-weight:800;color:#06b6d4;">@low!.Count</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card animate-in" style="border-left:3px solid #6366f1;animation-delay:0.3s;">
+            <div class="card-body d-flex align-items-center gap-3 py-3">
+                <div style="width:48px;height:48px;border-radius:12px;background:rgba(99,102,241,0.12);display:flex;align-items:center;justify-content:center;">
+                    <i class="fas fa-bell" style="color:#6366f1;font-size:1.3rem;"></i>
+                </div>
+                <div>
+                    <div style="font-size:0.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.03em;">Tổng Cảnh Báo</div>
+                    <div style="font-size:2rem;font-weight:800;color:#6366f1;">@totalAlerts</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (totalAlerts == 0)
+{
+    <div class="card animate-in" style="animation-delay:0.4s;">
+        <div class="card-body text-center py-5">
+            <div style="width:64px;height:64px;border-radius:50%;background:rgba(16,185,129,0.12);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem;">
+                <i class="fas fa-check-circle" style="color:#10b981;font-size:1.8rem;"></i>
+            </div>
+            <h5 style="color:#10b981;font-weight:700;">Tồn kho ổn định!</h5>
+            <p class="text-muted">Tất cả sản phẩm đều có đủ hàng tồn kho (trên @threshold sản phẩm).</p>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Out of Stock -->
+    @if (outOfStock!.Any())
+    {
+        <div class="card animate-in mb-3" style="border:1px solid rgba(239,68,68,0.2);animation-delay:0.4s;">
+            <div class="card-header" style="background:rgba(239,68,68,0.06);border-bottom:1px solid rgba(239,68,68,0.15);">
+                <h6 style="margin:0;font-weight:700;color:#ef4444;">
+                    <i class="fas fa-times-circle me-2"></i>Hết Hàng (@outOfStock.Count sản phẩm)
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">#</th>
+                            <th>Sản Phẩm</th>
+                            <th>Danh Mục</th>
+                            <th>Tồn Kho</th>
+                            <th style="width:140px;">Hành Động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int idx1 = 1; }
+                        @foreach (var p in outOfStock)
+                        {
+                            <tr data-product-id="@p.Id">
+                                <td class="text-muted">@(idx1++)</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (!string.IsNullOrEmpty(p.ImageUrl))
+                                        {
+                                            <img src="@p.ImageUrl" alt="" style="width:32px;height:32px;border-radius:6px;object-fit:cover;" onerror="this.style.display='none'" />
+                                        }
+                                        <span class="fw-semibold">@p.Name</span>
+                                    </div>
+                                </td>
+                                <td class="text-muted">@(categories!.ContainsKey(p.CategoryId) ? categories[p.CategoryId] : "—")</td>
+                                <td><span class="badge bg-danger" style="font-size:0.8rem;">@p.StockQuantity</span></td>
+                                <td>
+                                    <a asp-controller="StockImports" asp-action="Create" class="btn btn-sm btn-outline-success">
+                                        <i class="fas fa-plus me-1"></i>Nhập Kho
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Critical -->
+    @if (critical!.Any())
+    {
+        <div class="card animate-in mb-3" style="border:1px solid rgba(245,158,11,0.2);animation-delay:0.5s;">
+            <div class="card-header" style="background:rgba(245,158,11,0.06);border-bottom:1px solid rgba(245,158,11,0.15);">
+                <h6 style="margin:0;font-weight:700;color:#f59e0b;">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Nghiêm Trọng — Còn ≤3 (@critical.Count sản phẩm)
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">#</th>
+                            <th>Sản Phẩm</th>
+                            <th>Danh Mục</th>
+                            <th>Tồn Kho</th>
+                            <th style="width:140px;">Hành Động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int idx2 = 1; }
+                        @foreach (var p in critical)
+                        {
+                            <tr data-product-id="@p.Id">
+                                <td class="text-muted">@(idx2++)</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (!string.IsNullOrEmpty(p.ImageUrl))
+                                        {
+                                            <img src="@p.ImageUrl" alt="" style="width:32px;height:32px;border-radius:6px;object-fit:cover;" onerror="this.style.display='none'" />
+                                        }
+                                        <span class="fw-semibold">@p.Name</span>
+                                    </div>
+                                </td>
+                                <td class="text-muted">@(categories!.ContainsKey(p.CategoryId) ? categories[p.CategoryId] : "—")</td>
+                                <td>
+                                    <span class="badge bg-warning text-dark" style="font-size:0.8rem;">
+                                        @p.StockQuantity
+                                        <div style="width:40px;height:4px;background:#fde68a;border-radius:2px;margin-top:2px;">
+                                            <div style="width:@(Math.Min(100, p.StockQuantity * 33))%;height:100%;background:#f59e0b;border-radius:2px;"></div>
+                                        </div>
+                                    </span>
+                                </td>
+                                <td>
+                                    <a asp-controller="StockImports" asp-action="Create" class="btn btn-sm btn-outline-success">
+                                        <i class="fas fa-plus me-1"></i>Nhập Kho
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <!-- Low Stock -->
+    @if (low!.Any())
+    {
+        <div class="card animate-in mb-3" style="border:1px solid rgba(6,182,212,0.2);animation-delay:0.6s;">
+            <div class="card-header" style="background:rgba(6,182,212,0.06);border-bottom:1px solid rgba(6,182,212,0.15);">
+                <h6 style="margin:0;font-weight:700;color:#06b6d4;">
+                    <i class="fas fa-battery-quarter me-2"></i>Sắp Hết — Còn ≤@threshold (@low.Count sản phẩm)
+                </h6>
+            </div>
+            <div class="card-body p-0">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">#</th>
+                            <th>Sản Phẩm</th>
+                            <th>Danh Mục</th>
+                            <th>Tồn Kho</th>
+                            <th style="width:140px;">Hành Động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int idx3 = 1; }
+                        @foreach (var p in low)
+                        {
+                            <tr data-product-id="@p.Id">
+                                <td class="text-muted">@(idx3++)</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (!string.IsNullOrEmpty(p.ImageUrl))
+                                        {
+                                            <img src="@p.ImageUrl" alt="" style="width:32px;height:32px;border-radius:6px;object-fit:cover;" onerror="this.style.display='none'" />
+                                        }
+                                        <span class="fw-semibold">@p.Name</span>
+                                    </div>
+                                </td>
+                                <td class="text-muted">@(categories!.ContainsKey(p.CategoryId) ? categories[p.CategoryId] : "—")</td>
+                                <td>
+                                    <span class="badge" style="background:rgba(6,182,212,0.12);color:#06b6d4;font-size:0.8rem;">
+                                        @p.StockQuantity
+                                    </span>
+                                </td>
+                                <td>
+                                    <a asp-controller="StockImports" asp-action="Create" class="btn btn-sm btn-outline-success">
+                                        <i class="fas fa-plus me-1"></i>Nhập Kho
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script>
+        function quickImportAll() {
+            // Collect all product IDs from the alert tables
+            const rows = document.querySelectorAll('tr[data-product-id]');
+            const ids = [];
+            rows.forEach(row => {
+                const id = row.getAttribute('data-product-id');
+                if (id && !ids.includes(id)) {
+                    ids.push(id);
+                }
+            });
+
+            if (ids.length === 0) {
+                alert('Không có sản phẩm nào để nhập kho.');
+                return;
+            }
+
+            // Navigate to StockImports/Create with prefill param
+            const url = `/StockImports/Create?prefill=${ids.join(',')}`;
+            window.location.href = url;
+        }
+    </script>
+}

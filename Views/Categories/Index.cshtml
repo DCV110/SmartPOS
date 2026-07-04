@@ -1,0 +1,72 @@
+@model IEnumerable<SmartPOS.Models.Category>
+
+@{
+    ViewData["Title"] = "Categories";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-tags me-2 text-primary"></i>Categories</h1>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="fas fa-plus me-1"></i> Add Category
+    </a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(16,185,129,0.12);color:#10b981;">
+        <i class="fas fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(239,68,68,0.12);color:#ef4444;">
+        <i class="fas fa-exclamation-circle me-1"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="table-container animate-in">
+    <table class="table">
+        <thead>
+            <tr>
+                <th style="width: 50px;">#</th>
+                <th>Name</th>
+                <th>Description</th>
+                <th style="width: 160px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+        @{ int idx = 1; }
+        @foreach (var item in Model)
+        {
+            <tr>
+                <td class="text-muted">@(idx++)</td>
+                <td>
+                    <span class="fw-semibold">@item.Name</span>
+                </td>
+                <td class="text-muted">@(item.Description ?? "—")</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-pen"></i> Edit
+                    </a>
+                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">
+                        <i class="fas fa-trash"></i>
+                    </a>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr>
+                <td colspan="4">
+                    <div class="empty-state">
+                        <i class="fas fa-folder-open"></i>
+                        <p>No categories found. Create your first one!</p>
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

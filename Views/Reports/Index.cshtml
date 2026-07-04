@@ -1,0 +1,664 @@
+@using SmartPOS.Services
+@{
+    ViewData["Title"] = "Báo Cáo Doanh Thu & Lợi Nhuận";
+    var chartLabels = ViewBag.ChartLabels as List<string> ?? new List<string>();
+    var chartData = ViewBag.ChartData as List<decimal> ?? new List<decimal>();
+    var profitByDay = ViewBag.ProfitByDay as List<decimal> ?? new List<decimal>();
+    var ordersByDay = ViewBag.OrdersByDay as List<int> ?? new List<int>();
+    var topProducts = ViewBag.TopProducts as List<dynamic> ?? new List<dynamic>();
+    var catNames = ViewBag.CatNames as List<string> ?? new List<string>();
+    var catRevenues = ViewBag.CatRevenues as List<decimal> ?? new List<decimal>();
+    var crossSellPairs = ViewBag.CrossSellPairs as List<ProductPairSuggestion> ?? new List<ProductPairSuggestion>();
+    var forecast = ViewBag.Forecast as RevenueForecastResult;
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-chart-bar me-2 text-primary"></i>Báo Cáo Doanh Thu & Lợi Nhuận</h1>
+    <div class="d-flex gap-2">
+        <a asp-action="ExportExcel"
+           asp-route-startDate="@ViewBag.StartDate"
+           asp-route-endDate="@ViewBag.EndDate"
+           class="btn btn-success">
+            <i class="fas fa-file-excel me-1"></i>Xuất Excel
+        </a>
+        <button class="btn btn-outline-secondary" onclick="window.print()">
+            <i class="fas fa-file-pdf me-1"></i>In PDF
+        </button>
+    </div>
+</div>
+
+<!-- Date Filter -->
+<div class="card mb-4 animate-in">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label"><i class="fas fa-calendar-alt me-1"></i>Từ Ngày</label>
+                <input type="date" name="startDate" class="form-control" value="@ViewBag.StartDate" />
+            </div>
+            <div class="col-md-4">
+                <label class="form-label"><i class="fas fa-calendar-alt me-1"></i>Đến Ngày</label>
+                <input type="date" name="endDate" class="form-control" value="@ViewBag.EndDate" />
+            </div>
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary btn-lg w-100">
+                    <i class="fas fa-filter me-1"></i>Lọc Báo Cáo
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Stats Summary (Filtered Period) -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3 animate-in">
+        <div class="stat-card stat-revenue">
+            <div class="stat-icon"><i class="fas fa-coins"></i></div>
+            <div class="stat-value">@(ViewBag.TotalRevenue != null ? ((decimal)ViewBag.TotalRevenue).ToString("N0") : "0") ₫</div>
+            <div class="stat-label">Tổng Doanh Thu</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3 animate-in">
+        <div class="stat-card" style="background: linear-gradient(135deg, #f59e0b, #d97706); color: white;">
+            <div class="stat-icon" style="background: rgba(255,255,255,0.2); color: white;"><i class="fas fa-boxes"></i></div>
+            <div class="stat-value">@(ViewBag.TotalCost != null ? ((decimal)ViewBag.TotalCost).ToString("N0") : "0") ₫</div>
+            <div class="stat-label">Tổng Giá Vốn</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3 animate-in">
+        @{
+            var profitVal = ViewBag.TotalProfit != null ? (decimal)ViewBag.TotalProfit : 0m;
+            var profitColor = profitVal >= 0 ? "#10b981" : "#ef4444";
+            var profitColorDark = profitVal >= 0 ? "#059669" : "#dc2626";
+        }
+        <div class="stat-card" style="background: linear-gradient(135deg, @profitColor, @profitColorDark); color: white;">
+            <div class="stat-icon" style="background: rgba(255,255,255,0.2); color: white;"><i class="fas @(profitVal >= 0 ? "fa-trending-up" : "fa-trending-down")"></i></div>
+            <div class="stat-value">@(profitVal >= 0 ? "+" : "")@profitVal.ToString("N0") ₫</div>
+            <div class="stat-label">@(profitVal >= 0 ? "Lợi Nhuận" : "Lỗ")</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3 animate-in">
+        <div class="stat-card stat-customers">
+            <div class="stat-icon"><i class="fas fa-calculator"></i></div>
+            <div class="stat-value">@(ViewBag.AvgOrderValue != null ? ((decimal)ViewBag.AvgOrderValue).ToString("N0") : "0") ₫</div>
+            <div class="stat-label">Giá Trị Trung Bình / Đơn</div>
+        </div>
+    </div>
+</div>
+
+<!-- Profit/Loss by Period: Today / Week / Month / Year -->
+<div class="card mb-4 animate-in">
+    <div class="card-header d-flex align-items-center gap-2">
+        <i class="fas fa-chart-line text-success"></i> Thống Kê Lãi / Lỗ Theo Chu Kỳ
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 160px;">Chu Kỳ</th>
+                        <th>Đơn Hàng</th>
+                        <th>Doanh Thu</th>
+                        <th>Giá Vốn</th>
+                        <th>Lợi Nhuận / Lỗ</th>
+                        <th style="width: 120px;">Biên Lợi Nhuận</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var periods = new[] {
+                            new { Label = "📅 Hôm nay", Icon = "fa-calendar-day",
+                                  Revenue = ViewBag.TodayRevenue ?? 0m, Cost = ViewBag.TodayCost ?? 0m, Profit = ViewBag.TodayProfit ?? 0m, Orders = ViewBag.TodayOrders ?? 0 },
+                            new { Label = "📆 Tuần này", Icon = "fa-calendar-week",
+                                  Revenue = ViewBag.WeekRevenue ?? 0m, Cost = ViewBag.WeekCost ?? 0m, Profit = ViewBag.WeekProfit ?? 0m, Orders = ViewBag.WeekOrders ?? 0 },
+                            new { Label = "🗓️ Tháng này", Icon = "fa-calendar",
+                                  Revenue = ViewBag.MonthRevenue ?? 0m, Cost = ViewBag.MonthCost ?? 0m, Profit = ViewBag.MonthProfit ?? 0m, Orders = ViewBag.MonthOrders ?? 0 },
+                            new { Label = "📊 Năm nay", Icon = "fa-calendar-alt",
+                                  Revenue = ViewBag.YearRevenue ?? 0m, Cost = ViewBag.YearCost ?? 0m, Profit = ViewBag.YearProfit ?? 0m, Orders = ViewBag.YearOrders ?? 0 }
+                        };
+
+                        foreach (var p in periods)
+                        {
+                            decimal rev = (decimal)p.Revenue;
+                            decimal cost = (decimal)p.Cost;
+                            decimal profit = (decimal)p.Profit;
+                            int orders = (int)p.Orders;
+                            decimal margin = rev > 0 ? (profit / rev * 100) : 0;
+                            bool isProfit = profit >= 0;
+                            <tr>
+                                <td style="font-weight: 700; font-size: 0.9rem;">@p.Label</td>
+                                <td><span class="badge bg-info">@orders đơn</span></td>
+                                <td style="font-weight: 600;">@rev.ToString("N0") ₫</td>
+                                <td style="color: var(--text-secondary);">@cost.ToString("N0") ₫</td>
+                                <td>
+                                    <span style="font-weight: 800; font-size: 1rem; color: @(isProfit ? "var(--success)" : "var(--danger)");">
+                                        @(isProfit ? "+" : "")@profit.ToString("N0") ₫
+                                    </span>
+                                </td>
+                                <td>
+                                    <div style="display:flex;align-items:center;gap:0.4rem;">
+                                        <div style="flex:1;height:6px;border-radius:3px;background:var(--surface-alt);overflow:hidden;">
+                                            <div style="width:@(Math.Min(Math.Abs(margin), 100))%;height:100%;border-radius:3px;background:@(isProfit ? "var(--success)" : "var(--danger)");transition:width 0.5s ease;"></div>
+                                        </div>
+                                        <span style="font-size:0.75rem;font-weight:700;color:@(isProfit ? "var(--success)" : "var(--danger)");min-width:45px;text-align:right;">
+                                            @margin.ToString("N1")%
+                                        </span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8 animate-in">
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fas fa-chart-line text-primary"></i> Doanh Thu & Lợi Nhuận Theo Ngày
+                </div>
+                <div class="d-flex gap-2" style="font-size:0.75rem;">
+                    <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:3px;background:#6366f1;border-radius:2px;display:inline-block;"></span> Doanh thu</span>
+                    <span style="display:flex;align-items:center;gap:4px;"><span style="width:12px;height:3px;background:#10b981;border-radius:2px;display:inline-block;"></span> Lợi nhuận</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 350px;">
+                    <canvas id="revenueLineChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 animate-in">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-tags text-info"></i> Doanh Thu Theo Danh Mục
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                @if (catNames.Any())
+                {
+                    <div class="chart-container w-100" style="height: 280px;">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="fas fa-chart-pie"></i>
+                        <p>Chưa có dữ liệu</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Orders Bar Chart -->
+<div class="row g-3 mb-4">
+    <div class="col-12 animate-in">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-chart-bar text-success"></i> Số Lượng Đơn Hàng Theo Ngày
+            </div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 250px;">
+                    <canvas id="ordersBarChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════ -->
+<!-- AI & DATA MINING SECTION                                  -->
+<!-- ═══════════════════════════════════════════════════════════ -->
+
+<!-- Revenue Forecast Chart (Linear Regression) -->
+@if (forecast != null)
+{
+<div class="row g-3 mb-4">
+    <div class="col-12 animate-in">
+        <div class="card" style="border: 1px solid rgba(16, 185, 129, 0.3); overflow: hidden;">
+            <div class="card-header d-flex align-items-center justify-content-between" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.05));">
+                <div class="d-flex align-items-center gap-2">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #10b981, #06b6d4); color: white; font-size: 0.85rem;">
+                        <i class="fas fa-chart-line"></i>
+                    </span>
+                    <div>
+                        <div style="font-weight: 700;">Dự Báo Doanh Thu — Hồi Quy Tuyến Tính (Linear Regression)</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">Phương trình: ŷ = @forecast.Intercept.ToString("N0") @(forecast.Slope >= 0 ? "+" : "") @forecast.Slope.ToString("N0")·x &nbsp;|&nbsp; R² = @forecast.RSquared.ToString("N4") &nbsp;|&nbsp; Xu hướng: <strong style="color: @(forecast.Slope >= 0 ? "#10b981" : "#ef4444")">@forecast.Trend</strong></div>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge" style="background: linear-gradient(135deg, #10b981, #06b6d4); color: white; padding: 5px 12px; font-size: 0.75rem;">
+                        <i class="fas fa-robot me-1"></i>AI Forecast
+                    </span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-3">
+                        <div style="padding: 12px; border-radius: 10px; background: var(--surface-alt); text-align: center;">
+                            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Dự Báo TB / Ngày</div>
+                            <div style="font-weight: 800; font-size: 1.15rem; color: #10b981;">@forecast.AvgForecastRevenue.ToString("N0") ₫</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div style="padding: 12px; border-radius: 10px; background: var(--surface-alt); text-align: center;">
+                            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Hệ Số Góc (β₁)</div>
+                            <div style="font-weight: 800; font-size: 1.15rem; color: @(forecast.Slope >= 0 ? "#10b981" : "#ef4444");">@(forecast.Slope >= 0 ? "+" : "")@forecast.Slope.ToString("N0") ₫/ngày</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div style="padding: 12px; border-radius: 10px; background: var(--surface-alt); text-align: center;">
+                            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">Tung Độ Gốc (β₀)</div>
+                            <div style="font-weight: 800; font-size: 1.15rem;">@forecast.Intercept.ToString("N0") ₫</div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        @{
+                            var r2Clr = forecast.RSquared >= 0.7 ? "#10b981" : forecast.RSquared >= 0.4 ? "#f59e0b" : "#ef4444";
+                            var r2Lbl = forecast.RSquared >= 0.7 ? "Mô hình tốt" : forecast.RSquared >= 0.4 ? "Trung bình" : "Cần thêm dữ liệu";
+                        }
+                        <div style="padding: 12px; border-radius: 10px; background: var(--surface-alt); text-align: center;">
+                            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600;">R² (Độ Chính Xác)</div>
+                            <div style="font-weight: 800; font-size: 1.15rem; color: @r2Clr;">@forecast.RSquared.ToString("N4") <span style="font-size:0.7rem;font-weight:500;">(@r2Lbl)</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart-container" style="height: 350px;">
+                    <canvas id="forecastChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+}
+
+<!-- Cross-selling Pairs (Apriori) -->
+<div class="row g-3 mb-4">
+    <div class="col-12 animate-in">
+        <div class="card" style="border: 1px solid rgba(139, 92, 246, 0.3); overflow: hidden;">
+            <div class="card-header d-flex align-items-center justify-content-between" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(99, 102, 241, 0.05));">
+                <div class="d-flex align-items-center gap-2">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #8b5cf6, #6366f1); color: white; font-size: 0.85rem;">
+                        <i class="fas fa-brain"></i>
+                    </span>
+                    <div>
+                        <div style="font-weight: 700;">AI Gợi Ý Combo — Phân Tích Bán Chéo (Thuật Toán Apriori)</div>
+                        <div style="font-size: 0.75rem; color: var(--text-muted);">Các cặp sản phẩm thường xuyên được mua cùng nhau trong các đơn hàng</div>
+                    </div>
+                </div>
+                <span class="badge" style="background: linear-gradient(135deg, #8b5cf6, #6366f1); color: white; padding: 5px 12px; font-size: 0.75rem;">
+                    <i class="fas fa-robot me-1"></i>AI Powered
+                </span>
+            </div>
+            <div class="card-body p-0">
+                @if (crossSellPairs.Any())
+                {
+                    <div class="table-container">
+                        <table class="table mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50px;">#</th>
+                                    <th>Sản Phẩm A</th>
+                                    <th style="width: 50px;"></th>
+                                    <th>Sản Phẩm B</th>
+                                    <th style="text-align: center;">Số Lần Mua Cùng</th>
+                                    <th style="text-align: center;">Support</th>
+                                    <th style="text-align: center;">Confidence</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ int aiRank = 1; }
+                                @foreach (var pair in crossSellPairs)
+                                {
+                                    <tr>
+                                        <td>
+                                            @if (aiRank <= 3)
+                                            {
+                                                <span style="font-size: 1.25rem;">@(aiRank == 1 ? "🥇" : aiRank == 2 ? "🥈" : "🥉")</span>
+                                            }
+                                            else
+                                            {
+                                                <span style="font-weight: 700; color: var(--text-muted);">@aiRank</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                @if (!string.IsNullOrEmpty(pair.ImageA))
+                                                {
+                                                    <img src="@pair.ImageA" alt="" style="width: 36px; height: 36px; border-radius: 6px; object-fit: cover;" />
+                                                }
+                                                <span style="font-weight: 600;">@pair.ProductA</span>
+                                            </div>
+                                        </td>
+                                        <td style="text-align: center; color: #8b5cf6;"><i class="fas fa-link"></i></td>
+                                        <td>
+                                            <div class="d-flex align-items-center gap-2">
+                                                @if (!string.IsNullOrEmpty(pair.ImageB))
+                                                {
+                                                    <img src="@pair.ImageB" alt="" style="width: 36px; height: 36px; border-radius: 6px; object-fit: cover;" />
+                                                }
+                                                <span style="font-weight: 600;">@pair.ProductB</span>
+                                            </div>
+                                        </td>
+                                        <td style="text-align: center;"><span class="badge bg-info">@pair.CoOccurrenceCount lần</span></td>
+                                        <td style="text-align: center; font-weight: 600;">@pair.Support%</td>
+                                        <td style="text-align: center;">
+                                            <span style="font-weight: 800; font-size: 1rem; color: #8b5cf6;">@pair.Confidence%</span>
+                                        </td>
+                                    </tr>
+                                    aiRank++;
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state" style="padding: 2rem;">
+                        <i class="fas fa-brain" style="color: #8b5cf6; font-size: 2rem; margin-bottom: 0.5rem;"></i>
+                        <p style="margin: 0; color: var(--text-muted);">Cần thêm đơn hàng có nhiều sản phẩm để AI phân tích gợi ý combo</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top Products Table (with Profit) -->
+<div class="row g-3">
+    <div class="col-12 animate-in">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-trophy text-warning"></i> Top 10 Sản Phẩm Bán Chạy
+            </div>
+            <div class="card-body p-0">
+                @if (topProducts.Any())
+                {
+                    <div class="table-container">
+                        <table class="table mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50px;">#</th>
+                                    <th>Sản Phẩm</th>
+                                    <th>Số Lượng Bán</th>
+                                    <th>Doanh Thu</th>
+                                    <th>Giá Vốn</th>
+                                    <th>Lợi Nhuận</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{ int rank = 1; }
+                                @foreach (var p in topProducts)
+                                {
+                                    decimal pSales = (decimal)p.Sales;
+                                    decimal pCost = (decimal)p.Cost;
+                                    decimal pProfit = (decimal)p.Profit;
+                                    bool isProfitable = pProfit >= 0;
+                                    <tr>
+                                        <td>
+                                            @if (rank <= 3)
+                                            {
+                                                <span style="font-size: 1.25rem;">@(rank == 1 ? "🥇" : rank == 2 ? "🥈" : "🥉")</span>
+                                            }
+                                            else
+                                            {
+                                                <span style="font-weight: 700; color: var(--text-muted);">@rank</span>
+                                            }
+                                        </td>
+                                        <td style="font-weight: 600;">@p.Name</td>
+                                        <td><span class="badge bg-info">@p.Qty items</span></td>
+                                        <td style="font-weight: 700; color: var(--primary);">@pSales.ToString("N0") ₫</td>
+                                        <td style="color: var(--text-secondary);">@pCost.ToString("N0") ₫</td>
+                                        <td style="font-weight: 700; color: @(isProfitable ? "var(--success)" : "var(--danger)");">
+                                            @(isProfitable ? "+" : "")@pProfit.ToString("N0") ₫
+                                        </td>
+                                    </tr>
+                                    rank++;
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="fas fa-box-open"></i>
+                        <p>Chưa có dữ liệu sản phẩm trong khoảng thời gian này</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        const chartColors = ['#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#14b8a6', '#f97316'];
+
+        // Revenue & Profit Line Chart (dual dataset)
+        const revCtx = document.getElementById('revenueLineChart').getContext('2d');
+        const grad = revCtx.createLinearGradient(0, 0, 0, 350);
+        grad.addColorStop(0, 'rgba(99, 102, 241, 0.2)');
+        grad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+
+        const profitGrad = revCtx.createLinearGradient(0, 0, 0, 350);
+        profitGrad.addColorStop(0, 'rgba(16, 185, 129, 0.2)');
+        profitGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+
+        new Chart(revCtx, {
+            type: 'line',
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels)),
+                datasets: [
+                    {
+                        label: 'Doanh Thu (₫)',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartData)),
+                        borderColor: '#6366f1',
+                        backgroundColor: grad,
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#6366f1',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                    },
+                    {
+                        label: 'Lợi Nhuận (₫)',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(profitByDay)),
+                        borderColor: '#10b981',
+                        backgroundColor: profitGrad,
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        borderDash: [5, 3],
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: { font: { family: 'Inter', size: 11 }, padding: 12, boxWidth: 12 }
+                    },
+                    tooltip: { callbacks: { label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString() + ' ₫' } }
+                },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { callback: v => v.toLocaleString() + ' ₫', font: { family: 'Inter' } } },
+                    x: { grid: { display: false }, ticks: { font: { family: 'Inter' } } }
+                }
+            }
+        });
+
+        // Orders Bar Chart
+        new Chart(document.getElementById('ordersBarChart'), {
+            type: 'bar',
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels)),
+                datasets: [{
+                    label: 'Đơn hàng',
+                    data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(ordersByDay)),
+                    backgroundColor: 'rgba(16, 185, 129, 0.6)',
+                    borderColor: '#10b981',
+                    borderWidth: 2,
+                    borderRadius: 6,
+                    barThickness: 'flex',
+                    maxBarThickness: 40,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { stepSize: 1, font: { family: 'Inter' } }, grid: { color: 'rgba(0,0,0,0.04)' } },
+                    x: { grid: { display: false }, ticks: { font: { family: 'Inter' } } }
+                }
+            }
+        });
+
+        // Category Doughnut
+        @if (catNames.Any())
+        {
+            <text>
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'doughnut',
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(catNames)),
+                datasets: [{
+                    data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(catRevenues)),
+                    backgroundColor: chartColors.slice(0, @catNames.Count),
+                    borderWidth: 0,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '60%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { family: 'Inter', size: 11 }, padding: 10, boxWidth: 12 } },
+                    tooltip: { callbacks: { label: ctx => ctx.label + ': ' + ctx.parsed.toLocaleString() + ' ₫' } }
+                }
+            }
+        });
+            </text>
+        }
+
+        // ═══════════════════════════════════════════════════
+        // AI FORECAST CHART (Linear Regression)
+        // ═══════════════════════════════════════════════════
+        @if (forecast != null)
+        {
+            <text>
+        const fCtx = document.getElementById('forecastChart').getContext('2d');
+        const actualGrad = fCtx.createLinearGradient(0, 0, 0, 350);
+        actualGrad.addColorStop(0, 'rgba(99, 102, 241, 0.15)');
+        actualGrad.addColorStop(1, 'rgba(99, 102, 241, 0)');
+
+        const forecastGrad = fCtx.createLinearGradient(0, 0, 0, 350);
+        forecastGrad.addColorStop(0, 'rgba(16, 185, 129, 0.15)');
+        forecastGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+
+        new Chart(fCtx, {
+            type: 'line',
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(forecast.Labels)),
+                datasets: [
+                    {
+                        label: 'Doanh Thu Thực Tế (₫)',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(forecast.ActualRevenue)),
+                        borderColor: '#6366f1',
+                        backgroundColor: actualGrad,
+                        borderWidth: 2.5,
+                        fill: true,
+                        tension: 0.3,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#6366f1',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 1.5,
+                        spanGaps: false
+                    },
+                    {
+                        label: 'Đường Xu Hướng (Trend)',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(forecast.TrendLine)),
+                        borderColor: '#f59e0b',
+                        borderWidth: 2,
+                        borderDash: [8, 4],
+                        fill: false,
+                        tension: 0,
+                        pointRadius: 0,
+                        pointHoverRadius: 4,
+                        pointBackgroundColor: '#f59e0b',
+                    },
+                    {
+                        label: 'Dự Báo Tương Lai (₫)',
+                        data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(forecast.ForecastRevenue)),
+                        borderColor: '#10b981',
+                        backgroundColor: forecastGrad,
+                        borderWidth: 3,
+                        borderDash: [5, 3],
+                        fill: true,
+                        tension: 0,
+                        pointRadius: 5,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        spanGaps: false
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: { font: { family: 'Inter', size: 11 }, padding: 14, boxWidth: 14 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => {
+                                if (ctx.parsed.y == null) return null;
+                                return ctx.dataset.label + ': ' + ctx.parsed.y.toLocaleString() + ' ₫';
+                            }
+                        }
+                    },
+                    // Vertical line annotation at boundary
+                    annotation: undefined
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0,0,0,0.04)' },
+                        ticks: { callback: v => v.toLocaleString() + ' ₫', font: { family: 'Inter' } }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { family: 'Inter', size: 10 }, maxRotation: 45 }
+                    }
+                }
+            }
+        });
+            </text>
+        }
+    </script>
+}

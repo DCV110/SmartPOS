@@ -1,0 +1,60 @@
+@model SmartPOS.Models.Customer
+
+@{
+    ViewData["Title"] = "Sửa Khách Hàng";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-pen me-2 text-warning"></i>Sửa Khách Hàng</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Quay Lại
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card animate-in">
+            <div class="card-body p-4">
+                <form asp-action="Edit">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    <input type="hidden" asp-for="Id" />
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label">Họ Tên</label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Phone" class="form-label">Số Điện Thoại</label>
+                        <input asp-for="Phone" class="form-control" />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Address" class="form-label">Địa Chỉ</label>
+                        <input asp-for="Address" class="form-control" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-4">
+                        <label asp-for="LoyaltyPoints" class="form-label">
+                            <i class="fas fa-coins text-warning me-1"></i>Điểm Tích Lũy
+                        </label>
+                        <input asp-for="LoyaltyPoints" class="form-control" />
+                        <div class="form-text">
+                            Hiện có: <strong style="color:var(--primary);">@Math.Floor(Model.LoyaltyPoints) điểm</strong>
+                            = Giảm tối đa <strong style="color:var(--success);">@((Model.LoyaltyPoints * 100).ToString("N0"))₫</strong>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Lưu Thay Đổi
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

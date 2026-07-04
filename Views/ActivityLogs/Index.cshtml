@@ -1,0 +1,196 @@
+@model IEnumerable<SmartPOS.Models.ActivityLog>
+
+@{
+    ViewData["Title"] = "Nhật Ký Hoạt Động";
+    var currentPage = (int)(ViewBag.CurrentPage ?? 1);
+    var totalPages = (int)(ViewBag.TotalPages ?? 1);
+    var totalItems = (int)(ViewBag.TotalItems ?? 0);
+    var actionTypes = ViewBag.ActionTypes as List<string> ?? new List<string>();
+    var entityTypes = ViewBag.EntityTypes as List<string> ?? new List<string>();
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-clipboard-list me-2" style="color:#8b5cf6;"></i>Nhật Ký Hoạt Động</h1>
+</div>
+
+<!-- Filter Bar -->
+<div class="card mb-3 animate-in">
+    <div class="card-body py-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-bolt me-1"></i>Hành Động
+                </label>
+                <select name="action" class="form-select form-select-sm">
+                    <option value="">Tất cả</option>
+                    @foreach (var a in actionTypes)
+                    {
+                        <option value="@a" selected="@(ViewBag.FilterAction == a)">@a</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-cube me-1"></i>Loại Đối Tượng
+                </label>
+                <select name="entityType" class="form-select form-select-sm">
+                    <option value="">Tất cả</option>
+                    @foreach (var e in entityTypes)
+                    {
+                        <option value="@e" selected="@(ViewBag.FilterEntityType == e)">@e</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-calendar-alt me-1"></i>Từ Ngày
+                </label>
+                <input type="date" name="startDate" class="form-control form-control-sm" value="@ViewBag.StartDate" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-calendar-alt me-1"></i>Đến Ngày
+                </label>
+                <input type="date" name="endDate" class="form-control form-control-sm" value="@ViewBag.EndDate" />
+            </div>
+            <div class="col-md-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill">
+                    <i class="fas fa-filter me-1"></i>Lọc
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-redo"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2" style="font-size:0.8rem;color:var(--text-muted);">
+    <span><i class="fas fa-list me-1"></i>Tổng: <strong style="color:var(--text-primary);">@totalItems</strong> bản ghi</span>
+    @if (totalPages > 1)
+    {
+        <span>Trang <strong style="color:var(--primary);">@currentPage</strong> / @totalPages</span>
+    }
+</div>
+
+<div class="table-container animate-in">
+    @if (Model.Any())
+    {
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th style="width:170px;">Thời Gian</th>
+                    <th>Người Thực Hiện</th>
+                    <th style="width:120px;">Hành Động</th>
+                    <th>Mô Tả</th>
+                    <th style="width:100px;">Đối Tượng</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var log in Model)
+                {
+                    var actionColor = log.Action switch
+                    {
+                        "CreateOrder" => "#10b981",
+                        "CancelOrder" => "#ef4444",
+                        "StockImport" => "#3b82f6",
+                        "UpdatePrice" => "#f59e0b",
+                        "CreateUser" => "#8b5cf6",
+                        "LockUser" => "#ef4444",
+                        _ => "#6366f1"
+                    };
+                    var actionIcon = log.Action switch
+                    {
+                        "CreateOrder" => "fa-shopping-cart",
+                        "CancelOrder" => "fa-times-circle",
+                        "StockImport" => "fa-warehouse",
+                        "UpdatePrice" => "fa-tag",
+                        "CreateUser" => "fa-user-plus",
+                        "LockUser" => "fa-user-lock",
+                        _ => "fa-bolt"
+                    };
+                    <tr>
+                        <td>
+                            <div style="font-size:0.85rem;">@log.Timestamp.ToString("dd/MM/yyyy")</div>
+                            <small class="text-muted">@log.Timestamp.ToString("HH:mm:ss")</small>
+                        </td>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:white;font-size:0.6rem;font-weight:700;">
+                                    <i class="fas fa-user"></i>
+                                </div>
+                                <span style="font-size:0.85rem;">@(log.User?.FullName ?? log.User?.Email ?? "—")</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="badge" style="background:@(actionColor)15;color:@actionColor;border:1px solid @(actionColor)30;font-size:0.7rem;">
+                                <i class="fas @actionIcon me-1"></i>@log.Action
+                            </span>
+                        </td>
+                        <td style="font-size:0.85rem;">@log.Description</td>
+                        <td>
+                            @if (log.EntityType != null)
+                            {
+                                <span class="text-muted" style="font-size:0.75rem;">@log.EntityType #@log.EntityId</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <div class="empty-state">
+            <i class="fas fa-clipboard-list"></i>
+            <p>Chưa có nhật ký hoạt động nào<br/><small>Các thao tác quan trọng sẽ được ghi lại tự động</small></p>
+        </div>
+    }
+</div>
+
+<!-- Pagination -->
+@if (totalPages > 1)
+{
+    <nav class="d-flex justify-content-center mt-3">
+        <ul class="pagination pagination-sm" style="gap:4px;">
+            <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index"
+                   asp-route-action="@ViewBag.FilterAction"
+                   asp-route-entityType="@ViewBag.FilterEntityType"
+                   asp-route-startDate="@ViewBag.StartDate"
+                   asp-route-endDate="@ViewBag.EndDate"
+                   asp-route-page="@(currentPage - 1)"
+                   style="border-radius:8px;border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);">
+                    <i class="fas fa-chevron-left"></i>
+                </a>
+            </li>
+            @for (int i = Math.Max(1, currentPage - 2); i <= Math.Min(totalPages, currentPage + 2); i++)
+            {
+                <li class="page-item @(i == currentPage ? "active" : "")">
+                    <a class="page-link" asp-action="Index"
+                       asp-route-action="@ViewBag.FilterAction"
+                       asp-route-entityType="@ViewBag.FilterEntityType"
+                       asp-route-startDate="@ViewBag.StartDate"
+                       asp-route-endDate="@ViewBag.EndDate"
+                       asp-route-page="@i"
+                       style="border-radius:8px;@(i == currentPage ? "background:linear-gradient(135deg,#6366f1,#06b6d4);border-color:transparent;color:white;font-weight:700;" : "border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);")">@i</a>
+                </li>
+            }
+            <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index"
+                   asp-route-action="@ViewBag.FilterAction"
+                   asp-route-entityType="@ViewBag.FilterEntityType"
+                   asp-route-startDate="@ViewBag.StartDate"
+                   asp-route-endDate="@ViewBag.EndDate"
+                   asp-route-page="@(currentPage + 1)"
+                   style="border-radius:8px;border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);">
+                    <i class="fas fa-chevron-right"></i>
+                </a>
+            </li>
+        </ul>
+    </nav>
+}

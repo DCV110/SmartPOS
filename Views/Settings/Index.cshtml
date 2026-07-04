@@ -1,0 +1,305 @@
+@model SmartPOS.Models.StoreSettings
+
+@{
+    ViewData["Title"] = "Cài Đặt Cửa Hàng";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-cog me-2" style="color:#8b5cf6;"></i>Cài Đặt Cửa Hàng</h1>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(16,185,129,0.12);color:#10b981;">
+        <i class="fas fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<div class="row g-4">
+    <div class="col-lg-8 animate-in">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-store text-primary"></i>
+                <span style="font-weight:700;">Thông Tin Cửa Hàng</span>
+                <span class="text-muted ms-auto" style="font-size:0.75rem;">Hiển thị trên hóa đơn và hệ thống</span>
+            </div>
+            <div class="card-body">
+                <form method="post" asp-action="Index">
+                    <input type="hidden" asp-for="Id" />
+
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label asp-for="StoreName" class="form-label">
+                                <i class="fas fa-store me-1 text-primary"></i>Tên Cửa Hàng <span class="text-danger">*</span>
+                            </label>
+                            <input asp-for="StoreName" class="form-control" placeholder="VD: SmartPOS Coffee & Tea" />
+                            <span asp-validation-for="StoreName" class="text-danger" style="font-size:0.8rem;"></span>
+                        </div>
+
+                        <div class="col-md-12">
+                            <label asp-for="Address" class="form-label">
+                                <i class="fas fa-map-marker-alt me-1 text-danger"></i>Địa Chỉ
+                            </label>
+                            <input asp-for="Address" class="form-control" placeholder="VD: 123 Nguyễn Văn Cừ, Q.5, TP.HCM" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Phone" class="form-label">
+                                <i class="fas fa-phone me-1 text-success"></i>Số Điện Thoại
+                            </label>
+                            <input asp-for="Phone" class="form-control" placeholder="VD: 0901 234 567" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Email" class="form-label">
+                                <i class="fas fa-envelope me-1 text-info"></i>Email
+                            </label>
+                            <input asp-for="Email" class="form-control" type="email" placeholder="VD: contact@store.com" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="TaxId" class="form-label">
+                                <i class="fas fa-id-card me-1 text-warning"></i>Mã Số Thuế
+                            </label>
+                            <input asp-for="TaxId" class="form-control" placeholder="VD: 0312345678" />
+                        </div>
+
+                        <div class="col-md-12">
+                            <label asp-for="FooterNote" class="form-label">
+                                <i class="fas fa-comment-dots me-1" style="color:#8b5cf6;"></i>Ghi Chú Cuối Hóa Đơn
+                            </label>
+                            <textarea asp-for="FooterNote" class="form-control" rows="2" placeholder="VD: Cảm ơn quý khách đã mua hàng! Hẹn gặp lại!"></textarea>
+                            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.25rem;">
+                                Dòng chữ này sẽ hiển thị ở cuối mỗi hóa đơn in
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr style="border-color:var(--surface-border);margin:1.5rem 0;" />
+
+                    @* ===== VietQR Bank Settings ===== *@
+                    <div style="margin-bottom:0.5rem;">
+                        <h6 style="font-weight:800;color:var(--primary);margin-bottom:0.25rem;">
+                            <i class="fas fa-qrcode me-1"></i>Cấu Hình Thanh Toán QR (VietQR)
+                        </h6>
+                        <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:1rem;">
+                            Hệ thống sẽ tự tạo mã QR chuyển khoản cho khách hàng khi thanh toán bằng hình thức Chuyển khoản
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label asp-for="BankId" class="form-label">
+                                <i class="fas fa-university me-1 text-primary"></i>Ngân Hàng
+                            </label>
+                            <select asp-for="BankId" class="form-select" id="bankSelect">
+                                <option value="">-- Chọn Ngân Hàng --</option>
+                                <option value="970436">Vietcombank (VCB)</option>
+                                <option value="970418">BIDV</option>
+                                <option value="970415">VietinBank</option>
+                                <option value="970405">Agribank</option>
+                                <option value="970422">MB Bank</option>
+                                <option value="970407">Techcombank</option>
+                                <option value="970416">ACB</option>
+                                <option value="970432">VPBank</option>
+                                <option value="970423">TPBank</option>
+                                <option value="970448">OCB</option>
+                                <option value="970403">Sacombank</option>
+                                <option value="970441">VIB</option>
+                                <option value="970426">MSB</option>
+                                <option value="970431">Eximbank</option>
+                                <option value="970443">SHB</option>
+                                <option value="970454">VietCapitalBank (BVB)</option>
+                                <option value="970429">SCB</option>
+                                <option value="970414">OceanBank</option>
+                                <option value="970406">DongABank</option>
+                                <option value="970452">KienLongBank</option>
+                                <option value="970430">PGBank</option>
+                                <option value="970400">SaigonBank (SGB)</option>
+                                <option value="970412">PVcomBank</option>
+                                <option value="970425">ABBank</option>
+                                <option value="970433">VietBank</option>
+                                <option value="970409">BacABank</option>
+                                <option value="970437">HDBank</option>
+                                <option value="970408">GPBank</option>
+                                <option value="970446">COOP Bank (Co-opBank)</option>
+                                <option value="970440">SeABank</option>
+                                <option value="970427">VietABank</option>
+                                <option value="970439">NCB</option>
+                                <option value="970424">ShinhanBank VN</option>
+                                <option value="970434">IndovinaBank</option>
+                                <option value="970449">LPBank (LienVietPostBank)</option>
+                                <option value="970457">Woori Bank VN</option>
+                                <option value="970421">VRB (VN-Russia JV Bank)</option>
+                                <option value="970428">NamABank</option>
+                                <option value="970438">BaoVietBank</option>
+                                <option value="970410">StandardChartered VN</option>
+                                <option value="970458">UOB VN</option>
+                                <option value="970419">HSBC VN</option>
+                                <option value="970462">KookminBank HCM</option>
+                                <option value="970463">CIMB VN</option>
+                                <option value="970442">Hong Leong Bank VN</option>
+                                <option value="546034">CAKE (by VPBank)</option>
+                                <option value="546035">Ubank (by VPBank)</option>
+                                <option value="963388">Timo (by BanVietBank)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="BankAccountNumber" class="form-label">
+                                <i class="fas fa-credit-card me-1 text-info"></i>Số Tài Khoản
+                            </label>
+                            <input asp-for="BankAccountNumber" class="form-control" placeholder="VD: 1234567890" />
+                        </div>
+
+                        <div class="col-md-12">
+                            <label asp-for="BankAccountName" class="form-label">
+                                <i class="fas fa-user-tie me-1 text-success"></i>Tên Chủ Tài Khoản
+                            </label>
+                            <input asp-for="BankAccountName" class="form-control" placeholder="VD: NGUYEN VAN A" style="text-transform:uppercase;" />
+                            <div style="font-size:0.7rem;color:var(--text-muted);margin-top:0.25rem;">
+                                Nhập đúng tên in hoa không dấu trên tài khoản ngân hàng
+                            </div>
+                        </div>
+
+                        @* QR Preview *@
+                        <div class="col-md-12">
+                            <div id="qrPreviewSection" style="display:none;background:linear-gradient(135deg, rgba(99,102,241,0.06), rgba(6,182,212,0.06));border:1px solid rgba(99,102,241,0.15);border-radius:12px;padding:1.25rem;text-align:center;">
+                                <div style="font-size:0.8rem;font-weight:700;color:var(--primary);margin-bottom:0.75rem;">
+                                    <i class="fas fa-qrcode me-1"></i>Xem Trước Mã QR (Mẫu 50,000₫)
+                                </div>
+                                <img id="qrPreviewImg" src="" alt="QR Preview" style="width:200px;height:200px;border-radius:8px;border:2px solid var(--surface-border);background:white;" />
+                                <div style="font-size:0.65rem;color:var(--text-muted);margin-top:0.5rem;">
+                                    Đây là mã QR mẫu — khi bán hàng, hệ thống sẽ tự động tạo mã theo số tiền thực tế
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <hr style="border-color:var(--surface-border);margin:1.5rem 0;" />
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="reset" class="btn btn-outline-secondary">
+                            <i class="fas fa-undo me-1"></i>Hoàn Tác
+                        </button>
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="fas fa-save me-1"></i>Lưu Cài Đặt
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preview Card -->
+    <div class="col-lg-4 animate-in">
+        <div class="card" style="position:sticky;top:1rem;">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-eye text-info"></i>
+                <span style="font-weight:700;">Xem Trước Hóa Đơn</span>
+            </div>
+            <div class="card-body" style="font-size:0.8rem;">
+                <div class="text-center" style="padding:1rem;background:var(--surface-alt);border-radius:var(--radius-md);">
+                    <div style="display:flex;align-items:center;justify-content:center;gap:0.5rem;margin-bottom:0.5rem;">
+                        <div style="width:32px;height:32px;background:linear-gradient(135deg,#6366f1,#06b6d4);border-radius:8px;display:flex;align-items:center;justify-content:center;color:white;font-size:0.85rem;">
+                            <i class="fas fa-bolt"></i>
+                        </div>
+                        <strong id="previewName" style="font-size:1rem;">@Model.StoreName</strong>
+                    </div>
+                    <div id="previewAddress" style="color:var(--text-muted);font-size:0.75rem;">@(Model.Address ?? "")</div>
+                    <div id="previewPhone" style="color:var(--text-muted);font-size:0.75rem;">
+                        @if (!string.IsNullOrEmpty(Model.Phone))
+                        {
+                            <text>📱 @Model.Phone</text>
+                        }
+                    </div>
+                    <div id="previewEmail" style="color:var(--text-muted);font-size:0.75rem;">
+                        @if (!string.IsNullOrEmpty(Model.Email))
+                        {
+                            <text>✉️ @Model.Email</text>
+                        }
+                    </div>
+
+                    <hr style="border-color:var(--surface-border);margin:0.75rem 0;" />
+                    <div style="font-weight:700;color:var(--primary);margin-bottom:0.5rem;">HÓA ĐƠN BÁN HÀNG</div>
+                    <div style="color:var(--text-muted);font-size:0.7rem;">Mã ĐH: #001 — @DateTime.Now.ToString("dd/MM/yyyy")</div>
+
+                    <hr style="border-color:var(--surface-border);margin:0.75rem 0;" />
+                    <div style="display:flex;justify-content:space-between;margin-bottom:0.25rem;">
+                        <span>Sản phẩm A x2</span>
+                        <span>50,000 ₫</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;margin-bottom:0.25rem;">
+                        <span>Sản phẩm B x1</span>
+                        <span>30,000 ₫</span>
+                    </div>
+
+                    <hr style="border-color:var(--surface-border);margin:0.75rem 0;" />
+                    <div style="display:flex;justify-content:space-between;font-weight:800;font-size:0.9rem;">
+                        <span>TỔNG CỘNG</span>
+                        <span style="color:var(--success);">80,000 ₫</span>
+                    </div>
+
+                    <hr style="border-color:var(--surface-border);margin:0.75rem 0;" />
+                    <div id="previewFooter" style="color:var(--text-muted);font-size:0.7rem;font-style:italic;">
+                        @(Model.FooterNote ?? "Cảm ơn quý khách đã mua hàng!")
+                    </div>
+                    @if (!string.IsNullOrEmpty(Model.TaxId))
+                    {
+                        <div id="previewTax" style="color:var(--text-muted);font-size:0.65rem;margin-top:0.25rem;">
+                            MST: @Model.TaxId
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Live preview update
+        document.querySelector('[name="StoreName"]').addEventListener('input', e => {
+            document.getElementById('previewName').textContent = e.target.value || 'SmartPOS Store';
+        });
+        document.querySelector('[name="Address"]').addEventListener('input', e => {
+            document.getElementById('previewAddress').textContent = e.target.value;
+        });
+        document.querySelector('[name="Phone"]').addEventListener('input', e => {
+            document.getElementById('previewPhone').textContent = e.target.value ? '📱 ' + e.target.value : '';
+        });
+        document.querySelector('[name="Email"]').addEventListener('input', e => {
+            document.getElementById('previewEmail').textContent = e.target.value ? '✉️ ' + e.target.value : '';
+        });
+        document.querySelector('[name="FooterNote"]').addEventListener('input', e => {
+            document.getElementById('previewFooter').textContent = e.target.value || 'Cảm ơn quý khách đã mua hàng!';
+        });
+
+        // ===== VietQR Live Preview =====
+        function updateQRPreview() {
+            const bankId = document.getElementById('bankSelect').value;
+            const accountNo = document.querySelector('[name="BankAccountNumber"]').value.trim();
+            const accountName = document.querySelector('[name="BankAccountName"]').value.trim();
+            const section = document.getElementById('qrPreviewSection');
+            const img = document.getElementById('qrPreviewImg');
+
+            if (bankId && accountNo) {
+                const encodedName = encodeURIComponent(accountName || 'PREVIEW');
+                const qrUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-compact2.png?amount=50000&addInfo=${encodeURIComponent('Thanh toan don hang #001')}&accountName=${encodedName}`;
+                img.src = qrUrl;
+                section.style.display = 'block';
+            } else {
+                section.style.display = 'none';
+            }
+        }
+
+        document.getElementById('bankSelect').addEventListener('change', updateQRPreview);
+        document.querySelector('[name="BankAccountNumber"]').addEventListener('input', updateQRPreview);
+        document.querySelector('[name="BankAccountName"]').addEventListener('input', updateQRPreview);
+
+        // Trigger on page load if values already exist
+        updateQRPreview();
+    </script>
+}
+

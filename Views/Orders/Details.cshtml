@@ -1,0 +1,526 @@
+@model SmartPOS.Models.Order
+
+@{
+    ViewData["Title"] = "Order Details";
+    var subtotal = Model.TotalAmount + Model.DiscountAmount;
+    var pmIcon = Model.PaymentMethod switch
+    {
+        "BankTransfer" => "fa-university",
+        "Card" => "fa-credit-card",
+        _ => "fa-money-bill-wave"
+    };
+    var pmLabel = Model.PaymentMethod switch
+    {
+        "BankTransfer" => "Chuyển khoản",
+        "Card" => "Thẻ",
+        _ => "Tiền mặt"
+    };
+    var changeAmount = Model.AmountReceived - Model.TotalAmount;
+    var store = ViewBag.StoreSettings as SmartPOS.Models.StoreSettings;
+    var storeName = store?.StoreName ?? "SmartPOS Store";
+    var storeAddress = store?.Address ?? "TP. Hồ Chí Minh, Việt Nam";
+    var storePhone = store?.Phone;
+    var storeEmail = store?.Email;
+    var storeTaxId = store?.TaxId;
+    var storeFooter = store?.FooterNote ?? "Cảm ơn quý khách đã mua hàng!";
+}
+
+<div class="page-header no-print">
+    <h1><i class="fas fa-file-invoice me-2 text-primary"></i>Đơn Hàng #@Model.Id</h1>
+    <div class="d-flex gap-2">
+        @if (Model.Status == "Completed")
+        {
+            <form asp-action="Cancel" method="post" onsubmit="return confirm('Bạn có chắc muốn hủy đơn hàng #@Model.Id? Tồn kho và điểm thưởng sẽ được hoàn lại.');">
+                <input type="hidden" name="id" value="@Model.Id" />
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-times-circle me-1"></i>Hủy Đơn
+                </button>
+            </form>
+        }
+        <button class="btn btn-success" onclick="window.print()">
+            <i class="fas fa-print me-1"></i>In Hóa Đơn
+        </button>
+        <button class="btn btn-info no-print" onclick="openReceipt()" style="color:white;">
+            <i class="fas fa-receipt me-1"></i>Hóa Đơn Nhiệt
+        </button>
+        <a asp-action="Index" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Quay Lại
+        </a>
+    </div>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show no-print" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(16,185,129,0.12);color:#10b981;">
+        <i class="fas fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show no-print" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(239,68,68,0.12);color:#ef4444;">
+        <i class="fas fa-exclamation-circle me-1"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@if (Model.Status == "Cancelled")
+{
+    <div class="alert alert-danger no-print" style="border-radius:var(--radius-md);border:none;background:rgba(239,68,68,0.08);color:#ef4444;font-weight:600;">
+        <i class="fas fa-ban me-1"></i>Đơn hàng này đã bị hủy. Tồn kho và điểm thưởng đã được hoàn lại.
+    </div>
+}
+
+<!-- Printable Invoice -->
+<div class="invoice-wrapper animate-in">
+    <div class="card">
+        <div class="card-body p-4">
+            <!-- Invoice Header -->
+            <div class="invoice-header">
+                <div class="invoice-brand">
+                    <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.5rem;">
+                        <div style="width:48px;height:48px;background:linear-gradient(135deg,#6366f1,#06b6d4);border-radius:12px;display:flex;align-items:center;justify-content:center;color:white;font-size:1.25rem;">
+                            <i class="fas fa-bolt"></i>
+                        </div>
+                        <div>
+                            <h3 style="margin:0;font-weight:800;font-size:1.5rem;color:var(--text-primary);">Smart<span style="color:var(--primary);">POS</span></h3>
+                            <div style="font-size:0.75rem;color:var(--text-muted);">Hệ thống quản lý bán hàng</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="invoice-info text-end">
+                    <h4 style="font-weight:800;color:var(--primary);margin-bottom:0.5rem;">HÓA ĐƠN BÁN HÀNG</h4>
+                    <div style="font-size:0.85rem;color:var(--text-secondary);">
+                        <div><strong>Mã ĐH:</strong> #@Model.Id</div>
+                        <div><strong>Ngày:</strong> @Model.OrderDate.ToString("dd/MM/yyyy HH:mm")</div>
+                        <div>
+                            <strong>Trạng thái:</strong>
+                            @if (Model.Status == "Cancelled")
+                            {
+                                <span class="badge bg-danger">Đã hủy</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-success">@Model.Status</span>
+                            }
+                        </div>
+                        <div>
+                            <strong>Thanh toán:</strong>
+                            <i class="fas @pmIcon me-1"></i>@pmLabel
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr style="border-color: var(--surface-border); margin: 1.5rem 0;" />
+
+            <!-- Customer Info -->
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <h6 style="font-weight:700;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.5rem;">
+                        <i class="fas fa-user me-1"></i>Thông Tin Khách Hàng
+                    </h6>
+                    @if (Model.Customer != null)
+                    {
+                        <div style="font-size:0.9rem;">
+                            <div><strong>@Model.Customer.Name</strong></div>
+                            @if (!string.IsNullOrEmpty(Model.Customer.Phone))
+                            {
+                                <div><i class="fas fa-phone me-1 text-muted"></i>@Model.Customer.Phone</div>
+                            }
+                            @if (!string.IsNullOrEmpty(Model.Customer.Address))
+                            {
+                                <div><i class="fas fa-map-marker-alt me-1 text-muted"></i>@Model.Customer.Address</div>
+                            }
+                            <div style="margin-top:0.35rem;">
+                                <i class="fas fa-coins text-warning me-1"></i>
+                                <span style="font-weight:700;color:var(--primary);">@Math.Floor(Model.Customer.LoyaltyPoints) điểm</span>
+                                <span class="text-muted" style="font-size:0.8rem;">tích lũy hiện tại</span>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div style="font-size:0.9rem;color:var(--text-muted);">Khách Vãng Lai</div>
+                    }
+                </div>
+                <div class="col-md-6">
+                    <h6 style="font-weight:700;color:var(--text-muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.5rem;">
+                        <i class="fas fa-store me-1"></i>Thông Tin Cửa Hàng
+                    </h6>
+                    <div style="font-size:0.9rem;">
+                        <div><strong>@storeName</strong></div>
+                        <div>@storeAddress</div>
+                        @if (!string.IsNullOrEmpty(storePhone))
+                        {
+                            <div><i class="fas fa-phone me-1 text-muted"></i>@storePhone</div>
+                        }
+                        @if (!string.IsNullOrEmpty(storeEmail))
+                        {
+                            <div><i class="fas fa-envelope me-1 text-muted"></i>@storeEmail</div>
+                        }
+                        @if (!string.IsNullOrEmpty(storeTaxId))
+                        {
+                            <div><i class="fas fa-id-card me-1 text-muted"></i>MST: @storeTaxId</div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Order Items Table -->
+            <div class="table-container mb-4">
+                <table class="table mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width:50px;">#</th>
+                            <th>Sản Phẩm</th>
+                            <th class="text-center">Số Lượng</th>
+                            <th class="text-end">Đơn Giá</th>
+                            <th class="text-end">Thành Tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ int idx = 1; }
+                        @foreach (var item in Model.OrderDetails)
+                        {
+                            <tr>
+                                <td>@idx</td>
+                                <td style="font-weight:600;">@item.Product?.Name</td>
+                                <td class="text-center">@item.Quantity</td>
+                                <td class="text-end">@item.UnitPrice.ToString("N0") ₫</td>
+                                <td class="text-end" style="font-weight:700;">@((item.UnitPrice * item.Quantity).ToString("N0")) ₫</td>
+                            </tr>
+                            idx++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Total -->
+            <div class="row justify-content-end">
+                <div class="col-md-5">
+                    <div style="background: var(--surface-alt); border-radius: var(--radius-md); padding: 1rem 1.25rem;">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span style="color:var(--text-secondary);">Tạm Tính:</span>
+                            <span style="font-weight:600;">@subtotal.ToString("N0") ₫</span>
+                        </div>
+                        @if (Model.DiscountAmount > 0)
+                        {
+                            <div class="d-flex justify-content-between mb-2">
+                                <span style="color:var(--success);">
+                                    <i class="fas fa-tag me-1"></i>Giảm giá (dùng @Math.Floor(Model.PointsUsed) điểm):
+                                </span>
+                                <span style="font-weight:600;color:var(--success);">-@Model.DiscountAmount.ToString("N0") ₫</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="d-flex justify-content-between mb-2">
+                                <span style="color:var(--text-secondary);">Giảm giá:</span>
+                                <span style="font-weight:600;">0 ₫</span>
+                            </div>
+                        }
+                        <hr style="border-color: var(--surface-border); margin: 0.5rem 0;" />
+                        <div class="d-flex justify-content-between">
+                            <span style="font-size:1.1rem;font-weight:700;">TỔNG CỘNG:</span>
+                            <span style="font-size:1.3rem;font-weight:800;color:var(--success);">@Model.TotalAmount.ToString("N0") ₫</span>
+                        </div>
+
+                        @if (Model.PaymentMethod == "Cash" && Model.AmountReceived > 0)
+                        {
+                            <hr style="border-color: var(--surface-border); margin: 0.5rem 0;" />
+                            <div class="d-flex justify-content-between mb-1">
+                                <span style="color:var(--text-secondary);font-size:0.9rem;">
+                                    <i class="fas fa-money-bill-wave me-1"></i>Khách đưa:
+                                </span>
+                                <span style="font-weight:600;">@Model.AmountReceived.ToString("N0") ₫</span>
+                            </div>
+                            @if (changeAmount > 0)
+                            {
+                                <div class="d-flex justify-content-between">
+                                    <span style="color:var(--primary);font-size:0.9rem;font-weight:600;">
+                                        <i class="fas fa-hand-holding-usd me-1"></i>Tiền thừa:
+                                    </span>
+                                    <span style="font-weight:800;color:var(--primary);font-size:1.1rem;">@changeAmount.ToString("N0") ₫</span>
+                                </div>
+                            }
+                        }
+
+                        @if (Model.PointsEarned > 0)
+                        {
+                            <div class="text-center mt-2" style="font-size:0.75rem;color:var(--primary);font-weight:600;">
+                                ⭐ Tích lũy: +@Math.Floor(Model.PointsEarned) điểm từ đơn hàng này
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="text-center mt-4" style="color:var(--text-muted);font-size:0.8rem;">
+                <p style="margin-bottom:0.25rem;">@storeFooter</p>
+                <p style="margin:0;">@storeName — Hệ thống quản lý bán hàng thông minh</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Print Styles -->
+<style>
+    @@media print {
+        .no-print, .sidebar, .top-header, .app-footer, .sidebar-overlay { display: none !important; }
+        .main-content { margin-left: 0 !important; }
+        .content-area { padding: 0 !important; }
+        body { background: white !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .card { border: none !important; box-shadow: none !important; }
+        .invoice-wrapper { margin: 0; }
+        .table-container { border: 1px solid #ddd !important; }
+        .badge { border: 1px solid #28a745; }
+        .receipt-modal-overlay { display: none !important; }
+    }
+
+    .invoice-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    /* ===== Receipt Thermal Modal ===== */
+    .receipt-modal-overlay {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.6);
+        backdrop-filter: blur(6px);
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .receipt-modal {
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+        border-radius: 16px;
+        box-shadow: 0 24px 64px rgba(0,0,0,0.35);
+        width: 400px;
+        max-width: 95vw;
+        max-height: 95vh;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+    .receipt-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--surface-border);
+    }
+    .receipt-modal-body {
+        overflow-y: auto;
+        padding: 0;
+        flex: 1;
+    }
+    .receipt-modal-footer {
+        display: flex;
+        gap: 0.75rem;
+        padding: 0.75rem 1.25rem;
+        border-top: 1px solid var(--surface-border);
+    }
+
+    /* Thermal receipt content */
+    .receipt-thermal {
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 12px;
+        line-height: 1.4;
+        color: #000;
+        background: #fff;
+        padding: 16px 20px;
+        width: 100%;
+    }
+    .receipt-thermal .r-center { text-align: center; }
+    .receipt-thermal .r-right { text-align: right; }
+    .receipt-thermal .r-bold { font-weight: 700; }
+    .receipt-thermal .r-large { font-size: 16px; font-weight: 800; }
+    .receipt-thermal .r-sep {
+        border: none;
+        border-top: 1px dashed #999;
+        margin: 6px 0;
+    }
+    .receipt-thermal .r-double-sep {
+        border: none;
+        border-top: 2px solid #000;
+        margin: 6px 0;
+    }
+    .receipt-thermal .r-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 4px;
+    }
+    .receipt-thermal .r-item-row {
+        margin-bottom: 2px;
+    }
+    .receipt-thermal .r-item-detail {
+        display: flex;
+        justify-content: space-between;
+        padding-left: 12px;
+        color: #555;
+        font-size: 11px;
+    }
+</style>
+
+<!-- Receipt Thermal Modal -->
+<div id="receiptModal" class="receipt-modal-overlay" style="display:none;" onclick="if(event.target===this)closeReceipt()">
+    <div class="receipt-modal">
+        <div class="receipt-modal-header">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+                <div style="width:32px;height:32px;background:linear-gradient(135deg,#10b981,#06b6d4);border-radius:8px;display:flex;align-items:center;justify-content:center;color:white;">
+                    <i class="fas fa-receipt"></i>
+                </div>
+                <div>
+                    <div style="font-weight:800;font-size:0.95rem;">Hóa Đơn Nhiệt (80mm)</div>
+                    <div style="font-size:0.65rem;color:var(--text-muted);">Xem trước & In cho máy in nhiệt POS</div>
+                </div>
+            </div>
+            <button onclick="closeReceipt()" style="background:none;border:none;color:var(--text-muted);font-size:1.1rem;cursor:pointer;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="receipt-modal-body">
+            <div class="receipt-thermal" id="receiptContent">
+                <!-- Store Header -->
+                <div class="r-center r-large">@storeName</div>
+                <div class="r-center" style="font-size:11px;color:#666;">@storeAddress</div>
+                @if (!string.IsNullOrEmpty(storePhone))
+                {
+                    <div class="r-center" style="font-size:11px;color:#666;">ĐT: @storePhone</div>
+                }
+                @if (!string.IsNullOrEmpty(storeTaxId))
+                {
+                    <div class="r-center" style="font-size:11px;color:#666;">MST: @storeTaxId</div>
+                }
+                <hr class="r-double-sep" />
+
+                <div class="r-center r-bold" style="font-size:14px;">HÓA ĐƠN BÁN HÀNG</div>
+                <div class="r-center" style="font-size:11px;color:#666;">Số: #@Model.Id</div>
+                <hr class="r-sep" />
+
+                <!-- Order Meta -->
+                <div class="r-row"><span>Ngày:</span><span>@Model.OrderDate.ToString("dd/MM/yyyy HH:mm")</span></div>
+                <div class="r-row"><span>Thu ngân:</span><span>@User.Identity?.Name</span></div>
+                <div class="r-row"><span>Khách:</span><span>@(Model.Customer?.Name ?? "Khách vãng lai")</span></div>
+                <div class="r-row"><span>Thanh toán:</span><span>@pmLabel</span></div>
+                <hr class="r-sep" />
+
+                <!-- Items -->
+                @{
+                    int rIdx = 1;
+                }
+                @foreach (var item in Model.OrderDetails)
+                {
+                    var lineTotal = item.UnitPrice * item.Quantity;
+                    <div class="r-item-row">
+                        <div class="r-bold">@(rIdx). @item.Product?.Name</div>
+                        <div class="r-item-detail">
+                            <span>@item.Quantity x @item.UnitPrice.ToString("N0")</span>
+                            <span>@lineTotal.ToString("N0")</span>
+                        </div>
+                    </div>
+                    rIdx++;
+                }
+                <hr class="r-sep" />
+
+                <!-- Totals -->
+                <div class="r-row"><span>Tạm tính:</span><span>@subtotal.ToString("N0") ₫</span></div>
+                @if (Model.DiscountAmount > 0)
+                {
+                    <div class="r-row" style="color:#e74c3c;"><span>Giảm giá:</span><span>-@Model.DiscountAmount.ToString("N0") ₫</span></div>
+                }
+                <hr class="r-double-sep" />
+                <div class="r-row r-bold" style="font-size:15px;">
+                    <span>TỔNG CỘNG:</span>
+                    <span>@Model.TotalAmount.ToString("N0") ₫</span>
+                </div>
+                <hr class="r-double-sep" />
+
+                @if (Model.PaymentMethod == "Cash" && Model.AmountReceived > 0)
+                {
+                    <div class="r-row"><span>Khách đưa:</span><span>@Model.AmountReceived.ToString("N0") ₫</span></div>
+                    if (changeAmount > 0)
+                    {
+                        <div class="r-row r-bold"><span>Tiền thừa:</span><span>@changeAmount.ToString("N0") ₫</span></div>
+                    }
+                    <hr class="r-sep" />
+                }
+
+                @if (Model.PointsEarned > 0 || Model.PointsUsed > 0)
+                {
+                    if (Model.PointsUsed > 0)
+                    {
+                        <div class="r-row" style="font-size:11px;"><span>Điểm đã dùng:</span><span>@Math.Floor(Model.PointsUsed)</span></div>
+                    }
+                    if (Model.PointsEarned > 0)
+                    {
+                        <div class="r-row" style="font-size:11px;"><span>Điểm tích lũy:</span><span>+@Math.Floor(Model.PointsEarned)</span></div>
+                    }
+                    <hr class="r-sep" />
+                }
+
+                <!-- Footer -->
+                <div class="r-center" style="margin-top:8px;font-size:11px;">@storeFooter</div>
+                <div class="r-center" style="font-size:10px;color:#999;margin-top:4px;">
+                    Powered by SmartPOS
+                </div>
+                <div class="r-center" style="margin-top:8px;">
+                    <div style="font-size:10px;color:#999;">*** HẸN GẶP LẠI ***</div>
+                </div>
+            </div>
+        </div>
+        <div class="receipt-modal-footer">
+            <button class="btn btn-outline-secondary" onclick="closeReceipt()" style="flex:1;">
+                <i class="fas fa-times me-1"></i>Đóng
+            </button>
+            <button class="btn btn-success" onclick="printReceipt()" style="flex:2;font-weight:700;">
+                <i class="fas fa-print me-1"></i>In Hóa Đơn Nhiệt
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function openReceipt() {
+            document.getElementById('receiptModal').style.display = 'flex';
+        }
+        function closeReceipt() {
+            document.getElementById('receiptModal').style.display = 'none';
+        }
+        function printReceipt() {
+            const content = document.getElementById('receiptContent').innerHTML;
+            const printWindow = window.open('', '_blank', 'width=400,height=600');
+            printWindow.document.write(`
+                <html><head><title>Hóa Đơn #@Model.Id</title>
+                <style>
+                    body { margin: 0; padding: 0; font-family: 'Courier New', Courier, monospace; font-size: 12px; line-height: 1.4; color: #000; background: #fff; }
+                    .receipt-thermal { padding: 10px 12px; width: 72mm; }
+                    .r-center { text-align: center; }
+                    .r-right { text-align: right; }
+                    .r-bold { font-weight: 700; }
+                    .r-large { font-size: 16px; font-weight: 800; }
+                    .r-sep { border: none; border-top: 1px dashed #999; margin: 6px 0; }
+                    .r-double-sep { border: none; border-top: 2px solid #000; margin: 6px 0; }
+                    .r-row { display: flex; justify-content: space-between; gap: 4px; }
+                    .r-item-row { margin-bottom: 2px; }
+                    .r-item-detail { display: flex; justify-content: space-between; padding-left: 12px; color: #555; font-size: 11px; }
+                    @@media print { body { width: 72mm; } }
+                </style></head><body>
+                <div class="receipt-thermal">${content}</div>
+                <script>window.onload=function(){window.print();window.close();}<\/script>
+                </body></html>
+            `);
+            printWindow.document.close();
+        }
+    </script>
+}
+

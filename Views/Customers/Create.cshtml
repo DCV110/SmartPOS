@@ -1,0 +1,55 @@
+@model SmartPOS.Models.Customer
+
+@{
+    ViewData["Title"] = "Thêm Khách Hàng";
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-user-plus me-2 text-primary"></i>Thêm Khách Hàng</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Quay Lại
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card animate-in">
+            <div class="card-body p-4">
+                <form asp-action="Create">
+                    <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    <div class="mb-3">
+                        <label asp-for="Name" class="form-label">Họ Tên</label>
+                        <input asp-for="Name" class="form-control" placeholder="VD: Nguyễn Văn A" />
+                        <span asp-validation-for="Name" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Phone" class="form-label">Số Điện Thoại</label>
+                        <input asp-for="Phone" class="form-control" placeholder="VD: 0901234567" />
+                        <span asp-validation-for="Phone" class="text-danger small"></span>
+                        <div class="form-text">SĐT dùng để tra cứu khách hàng thân thiết tại POS</div>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Address" class="form-label">Địa Chỉ</label>
+                        <input asp-for="Address" class="form-control" placeholder="Địa chỉ (không bắt buộc)" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+                    <div class="mb-4">
+                        <label asp-for="LoyaltyPoints" class="form-label">Điểm Tích Lũy Ban Đầu</label>
+                        <input asp-for="LoyaltyPoints" class="form-control" value="0" />
+                        <div class="form-text">Tích lũy: 10,000₫ = 1 điểm. Quy đổi: 10 điểm = 1,000₫ giảm giá. Mặc định: 0</div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Tạo Khách Hàng
+                        </button>
+                        <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{await Html.RenderPartialAsync("_ValidationScriptsPartial");}
+}

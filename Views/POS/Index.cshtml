@@ -1,0 +1,1293 @@
+@model IEnumerable<SmartPOS.Models.Product>
+
+@{
+    ViewData["Title"] = "POS Terminal";
+    var categories = ViewBag.Categories as IEnumerable<SmartPOS.Models.Category>;
+}
+
+<div class="pos-wrapper">
+    <!-- Products Panel -->
+    <div class="pos-products-panel">
+        <div class="pos-search-bar">
+            <div style="position:relative;flex:1;">
+                <input type="text" id="searchProduct" class="form-control" placeholder="🔍 Tìm kiếm sản phẩm..." autocomplete="off">
+                <div id="searchResults" class="search-dropdown" style="display:none;"></div>
+            </div>
+            <button type="button" class="btn btn-info barcode-scan-btn" onclick="openBarcodeScanner()" title="Quét Mã Vạch">
+                <i class="fas fa-barcode me-1"></i><i class="fas fa-camera"></i>
+            </button>
+            <select id="categoryFilter" class="form-select" style="max-width: 220px;">
+                <option value="all">Tất Cả Danh Mục</option>
+                @foreach (var cat in categories!)
+                {
+                    <option value="@cat.Id">@cat.Name</option>
+                }
+            </select>
+        </div>
+
+        <!-- Barcode Scanner Modal -->
+        <div id="barcodeScannerModal" class="scanner-modal-overlay" style="display:none;" onclick="if(event.target===this)closeBarcodeScanner()">
+            <div class="scanner-modal">
+                <div class="scanner-modal-header">
+                    <div style="display:flex;align-items:center;gap:0.5rem;">
+                        <div style="width:32px;height:32px;background:linear-gradient(135deg,#06b6d4,#10b981);border-radius:8px;display:flex;align-items:center;justify-content:center;color:white;">
+                            <i class="fas fa-barcode"></i>
+                        </div>
+                        <div>
+                            <div style="font-weight:800;font-size:0.95rem;">Quét Mã Vạch</div>
+                            <div style="font-size:0.65rem;color:var(--text-muted);">Hướng camera vào mã vạch trên bao bì sản phẩm</div>
+                        </div>
+                    </div>
+                    <button onclick="closeBarcodeScanner()" style="background:none;border:none;color:var(--text-muted);font-size:1.1rem;cursor:pointer;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="scanner-modal-body">
+                    <!-- Camera Selector -->
+                    <div id="cameraSelectorRow" style="display:none;margin-bottom:0.75rem;">
+                        <div style="display:flex;align-items:center;gap:0.5rem;">
+                            <label style="font-size:0.72rem;font-weight:700;color:var(--text-secondary);white-space:nowrap;">
+                                <i class="fas fa-video me-1"></i>Camera:
+                            </label>
+                            <select id="cameraSelect" class="form-select form-select-sm" onchange="switchCamera()" style="font-size:0.78rem;"></select>
+                        </div>
+                    </div>
+                    <div id="barcodeScannerView" style="width:100%;min-height:300px;border-radius:12px;overflow:hidden;background:#000;"></div>
+                    <div id="scannerStatus" class="scanner-status">
+                        <i class="fas fa-spinner fa-spin me-1"></i>Đang khởi tạo camera...
+                    </div>
+                    <div style="margin-top:0.75rem;">
+                        <div style="font-size:0.72rem;font-weight:600;color:var(--text-secondary);margin-bottom:0.35rem;">Hoặc nhập mã vạch thủ công:</div>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="manualBarcodeInput" class="form-control" placeholder="Nhập mã vạch..." />
+                            <button class="btn btn-primary" onclick="manualBarcodeLookup()">
+                                <i class="fas fa-search me-1"></i>Tìm
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Beep Sound for Scanner -->
+        <audio id="beepSound" preload="auto">
+            <source src="data:audio/wav;base64,UklGRl4FAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YToFAACAgICAgICAgICAgICAgICBgoSGiIqLjI2OjY2MioiGhIKBgICAgICAgICAgICAgICAgYOFh4mLjI2Oj4+Pjo2LiYeEgoGAgICAgICAgICAgH+AgIKEhomLjY6PkJCQj46NioeEgoGAf4CAgICAgICAgIB/f4GDhYiKjI6PkJGRkZCPjYqIhYOBgH+AgICAgICAgIB/f4CDhYeKjI2PkJGSkpGQj42Lh4WCgYB/gICAgICAgICAf3+AgoSHiYuOj5CRkpKSkZCOjImHhIKBf4CAgICAgICAgH9/gIKEh4mMjo+QkZKTkpGQjoyJh4SCgH+AgICAgICAgIB/f4CChIeJjI6PkJGSk5KRkI6MiYeFgoB/gICAgICAgICAf3+AgoSHiYyOj5CRkpOSkZCOjImHhIKBf4CAgICAgICAgH9/gIKEh4mMjo+QkZKTkpGQjoyJh4WCgH+AgICAgICAgIB/f4CChIeJjI6PkJGSk5KRkI6MiYeFgoB/gICAgICAgIB/f3+BgoWHioyOj5CRkpOSkZCOjImGhIKAf4CAgICAgICAgH9/gIKEhomMjY+QkZKSkpGPjo2KiIWDgYB/gICAgICAgICAf3+AgoSGiYuNj5CRkpKRkI+OjImHhIKBf4CAgICAgICAgH9/gIKEh4mLjY+QkZKSkZCPjYuJhoSCgH+AgICAgICAgIB/f4CChIeJi42PkJGRkZCPjo2LiIaEgoB/gICAgICAgICAf4CAgYOFh4qMjY+QkJCQj46NioiGhIKAf4CAgICAgICAgH+AgIGDhYiKjI2Pj5CPjo2MioiGhIKAf4CAgICAgICAgH+AgIGDhYiKjI2OjY2MjIuJh4WDgoB/gICAgICAgICAgICAgIGChIaIiouMjY2NjIqIhoSCgYCAgICAgICAgICAgICAgIGChISGiImKi4uLioqIhoSCgYCAgICAgICAgA==" type="audio/wav">
+        </audio>
+        <div class="products-grid" id="productList">
+            @foreach (var product in Model)
+            {
+                <div class="product-item" data-category="@product.CategoryId" data-name="@product.Name.ToLower()">
+                    <div class="card pos-product-card h-100" onclick="addToCart(@product.Id, '@product.Name.Replace("'", "\\'")' , @product.Price, '@(product.StockQuantity)')">
+                        @if (!string.IsNullOrEmpty(product.ImageUrl))
+                        {
+                            <img src="@product.ImageUrl" class="card-img-top" alt="@product.Name" loading="lazy"
+                                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+                            <div class="no-img-placeholder" style="display:none;">
+                                <i class="fas fa-mug-hot fa-2x" style="opacity: 0.3;"></i>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="no-img-placeholder">
+                                <i class="fas fa-mug-hot fa-2x" style="opacity: 0.3;"></i>
+                            </div>
+                        }
+                        <div class="card-body text-center">
+                            <div class="card-title text-truncate" title="@product.Name">@product.Name</div>
+                            <div class="price-tag">@product.Price.ToString("N0") ₫</div>
+                            <div style="font-size:0.65rem;color:var(--text-muted);margin-top:2px;">
+                                Kho: @product.StockQuantity
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Cart Panel -->
+    <div class="pos-cart-panel">
+        <div class="pos-cart-header">
+            <h5><i class="fas fa-shopping-cart me-2"></i>Giỏ Hàng</h5>
+            <button class="btn btn-sm btn-outline-light" onclick="clearCart()">
+                <i class="fas fa-trash-alt me-1"></i>Xóa
+            </button>
+        </div>
+        <div class="pos-cart-body" id="cartBody">
+            <div class="empty-state" id="emptyCart">
+                <i class="fas fa-shopping-basket"></i>
+                <p>Giỏ hàng trống<br /><small>Click sản phẩm để thêm</small></p>
+            </div>
+        </div>
+        <div class="pos-cart-footer">
+            <!-- Customer Loyalty Section -->
+            <div class="loyalty-section" id="loyaltySection">
+                <div class="loyalty-header" style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem;">
+                    <label style="font-weight:700;font-size:0.75rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.03em;margin:0;">
+                        <i class="fas fa-star text-warning me-1"></i>Khách Hàng Thân Thiết
+                    </label>
+                </div>
+                <div class="input-group input-group-sm mb-2">
+                    <input type="text" id="customerPhone" class="form-control" placeholder="Nhập SĐT khách hàng..." maxlength="15" style="font-size:0.85rem;" />
+                    <button class="btn btn-primary" type="button" onclick="lookupCustomer()" id="lookupBtn">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+
+                <!-- Customer Info Panel (hidden by default) -->
+                <div id="customerInfo" style="display:none;">
+                    <div class="customer-card" style="background:linear-gradient(135deg, rgba(99,102,241,0.08), rgba(6,182,212,0.08));border:1px solid rgba(99,102,241,0.15);border-radius:8px;padding:0.6rem 0.75rem;margin-bottom:0.5rem;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.35rem;">
+                            <div style="display:flex;align-items:center;gap:0.5rem;">
+                                <div style="width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:white;font-size:0.65rem;font-weight:700;">
+                                    <i class="fas fa-crown"></i>
+                                </div>
+                                <div>
+                                    <div id="customerName" style="font-weight:700;font-size:0.85rem;color:var(--text-primary);"></div>
+                                    <div id="customerPhoneDisplay" style="font-size:0.7rem;color:var(--text-muted);"></div>
+                                </div>
+                            </div>
+                            <button class="btn btn-sm" onclick="clearCustomer()" style="background:none;border:none;color:var(--text-muted);padding:2px 6px;" title="Bỏ chọn">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <div style="display:flex;align-items:center;justify-content:space-between;padding-top:0.35rem;border-top:1px solid rgba(99,102,241,0.1);">
+                            <div style="font-size:0.75rem;color:var(--text-secondary);">
+                                <i class="fas fa-coins text-warning me-1"></i>Điểm tích lũy:
+                            </div>
+                            <div id="customerPoints" style="font-weight:800;font-size:0.9rem;color:var(--primary);"></div>
+                        </div>
+                    </div>
+                    <!-- Points Redemption -->
+                    <div id="redeemSection" style="display:none;">
+                        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+                            <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);white-space:nowrap;">Dùng điểm:</label>
+                            <input type="number" id="pointsToRedeem" class="form-control form-control-sm" value="0" min="0" style="font-size:0.8rem;font-weight:700;width:80px;" oninput="updateDiscount()">
+                            <span style="font-size:0.7rem;color:var(--text-muted);white-space:nowrap;">= <strong id="discountPreview" style="color:var(--success);">0</strong> ₫</span>
+                        </div>
+                        <div style="font-size:0.65rem;color:var(--text-muted);">
+                            💡 Tích lũy: 10,000₫ = 1 điểm. Quy đổi: 10 điểm = 1,000₫
+                        </div>
+                    </div>
+                </div>
+
+                <!-- New Customer Form (hidden by default) -->
+                <div id="newCustomerForm" style="display:none;">
+                    <div style="background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(6,182,212,0.08));border:1px solid rgba(16,185,129,0.15);border-radius:8px;padding:0.6rem 0.75rem;margin-bottom:0.5rem;">
+                        <div style="font-size:0.75rem;font-weight:700;color:var(--success);margin-bottom:0.5rem;">
+                            <i class="fas fa-user-plus me-1"></i>Khách hàng mới — Đăng ký thân thiết
+                        </div>
+                        <input type="text" id="newCustomerName" class="form-control form-control-sm mb-1" placeholder="Tên khách hàng" style="font-size:0.85rem;" />
+                        <div style="display:flex;gap:0.5rem;">
+                            <button class="btn btn-sm btn-success flex-fill" onclick="confirmNewCustomer()">
+                                <i class="fas fa-check me-1"></i>Đăng ký
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="cancelNewCustomer()">Hủy</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <hr style="margin:0.5rem 0;border-color:var(--surface-border);" />
+
+            <!-- Payment Method -->
+            <div style="margin-bottom:0.5rem;">
+                <label style="font-weight:700;font-size:0.7rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.35rem;display:block;">
+                    <i class="fas fa-wallet me-1"></i>Phương Thức Thanh Toán
+                </label>
+                <div class="d-flex gap-1">
+                    <button type="button" class="btn btn-sm payment-method-btn active" data-method="Cash" onclick="selectPaymentMethod('Cash', this)">
+                        <i class="fas fa-money-bill-wave me-1"></i>Tiền mặt
+                    </button>
+                    <button type="button" class="btn btn-sm payment-method-btn" data-method="BankTransfer" onclick="selectPaymentMethod('BankTransfer', this)">
+                        <i class="fas fa-university me-1"></i>CK
+                    </button>
+                    <button type="button" class="btn btn-sm payment-method-btn" data-method="Card" onclick="selectPaymentMethod('Card', this)">
+                        <i class="fas fa-credit-card me-1"></i>Thẻ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cash Amount Received -->
+            <div id="cashSection" style="margin-bottom:0.5rem;">
+                <div style="display:flex;align-items:center;gap:0.5rem;">
+                    <label style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);white-space:nowrap;">Khách đưa:</label>
+                    <input type="number" id="amountReceived" class="form-control form-control-sm" value="0" min="0" style="font-size:0.8rem;font-weight:700;width:120px;" oninput="updateChange()">
+                    <span style="font-size:0.7rem;color:var(--text-muted);white-space:nowrap;">₫</span>
+                </div>
+                <div id="changeRow" style="display:none;margin-top:0.35rem;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(99,102,241,0.08),rgba(6,182,212,0.08));border-radius:6px;padding:0.4rem 0.6rem;">
+                        <span style="font-size:0.75rem;font-weight:600;color:var(--primary);"><i class="fas fa-hand-holding-usd me-1"></i>Tiền thừa:</span>
+                        <span id="changeAmount" style="font-weight:800;font-size:0.95rem;color:var(--primary);">0 ₫</span>
+                    </div>
+                </div>
+            </div>
+
+            <hr style="margin:0.5rem 0;border-color:var(--surface-border);" />
+
+            <!-- Promotion Selector -->
+            <div style="margin-bottom:0.5rem;" id="promotionSection">
+                <label style="font-weight:700;font-size:0.7rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.35rem;display:block;">
+                    <i class="fas fa-percent me-1" style="color:#f59e0b;"></i>Khuyến Mãi
+                </label>
+                <select id="promotionSelect" class="form-select form-select-sm" style="font-size:0.8rem;" onchange="applyPromotion()">
+                    <option value="">— Không áp dụng —</option>
+                </select>
+                <div id="promotionInfo" style="display:none;margin-top:0.35rem;">
+                    <div style="display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,rgba(245,158,11,0.08),rgba(239,68,68,0.08));border-radius:6px;padding:0.35rem 0.6rem;">
+                        <span style="font-size:0.72rem;font-weight:600;color:#f59e0b;"><i class="fas fa-tag me-1"></i><span id="promoLabel"></span></span>
+                        <span id="promoDiscount" style="font-weight:800;font-size:0.85rem;color:#f59e0b;">-0 ₫</span>
+                    </div>
+                </div>
+            </div>
+
+            <hr style="margin:0.5rem 0;border-color:var(--surface-border);" />
+
+            <!-- Totals -->
+            <div style="margin-bottom:0.5rem;">
+                <div class="d-flex justify-content-between" style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:0.25rem;">
+                    <span>Tạm tính:</span>
+                    <span id="cartSubtotal" style="font-weight:600;">0 ₫</span>
+                </div>
+                <div class="d-flex justify-content-between" id="discountRow" style="font-size:0.8rem;color:var(--success);margin-bottom:0.25rem;display:none !important;">
+                    <span><i class="fas fa-coins me-1"></i>Giảm (điểm):</span>
+                    <span id="cartDiscount" style="font-weight:600;">-0 ₫</span>
+                </div>
+                <div class="d-flex justify-content-between" id="promoDiscountRow" style="font-size:0.8rem;color:#f59e0b;margin-bottom:0.25rem;display:none !important;">
+                    <span><i class="fas fa-percent me-1"></i>Khuyến mãi:</span>
+                    <span id="cartPromoDiscount" style="font-weight:600;">-0 ₫</span>
+                </div>
+            </div>
+            <div class="pos-total-row">
+                <span class="pos-total-label">Tổng Cộng</span>
+                <span class="pos-total-value" id="cartTotal">0 ₫</span>
+            </div>
+            <button class="btn-checkout" onclick="checkout()" id="checkoutBtn" disabled>
+                <i class="fas fa-check-circle me-2"></i>THANH TOÁN
+            </button>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+<!-- ===== VietQR Payment Modal ===== -->
+<div id="qrModal" class="qr-modal-overlay" style="display:none;" onclick="if(event.target===this)closeQRModal()">
+    <div class="qr-modal">
+        <div class="qr-modal-header">
+            <div style="display:flex;align-items:center;gap:0.6rem;">
+                <div style="width:36px;height:36px;background:linear-gradient(135deg,#6366f1,#06b6d4);border-radius:10px;display:flex;align-items:center;justify-content:center;color:white;font-size:1rem;">
+                    <i class="fas fa-qrcode"></i>
+                </div>
+                <div>
+                    <div style="font-weight:800;font-size:1rem;color:var(--text-primary);">Thanh Toán Chuyển Khoản</div>
+                    <div style="font-size:0.7rem;color:var(--text-muted);">Quét mã QR bằng ứng dụng Ngân hàng hoặc Ví điện tử</div>
+                </div>
+            </div>
+            <button onclick="closeQRModal()" style="background:none;border:none;color:var(--text-muted);font-size:1.2rem;cursor:pointer;padding:4px 8px;">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        <div class="qr-modal-body">
+            <div class="qr-amount-display">
+                <div style="font-size:0.75rem;color:var(--text-secondary);font-weight:600;margin-bottom:0.2rem;">Số tiền thanh toán</div>
+                <div id="qrTotalAmount" style="font-size:1.8rem;font-weight:900;background:linear-gradient(135deg,#6366f1,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">0 ₫</div>
+            </div>
+            <div class="qr-image-container">
+                <div id="qrLoading" style="display:flex;align-items:center;justify-content:center;width:250px;height:250px;">
+                    <i class="fas fa-spinner fa-spin fa-2x" style="color:var(--primary);"> </i>
+                </div>
+                <img id="qrPaymentImg" src="" alt="VietQR" style="display:none;width:250px;height:250px;border-radius:12px;border:3px solid var(--surface-border);background:white;" onload="document.getElementById('qrLoading').style.display='none';this.style.display='block';" />
+            </div>
+            <div id="qrBankInfo" style="font-size:0.78rem;color:var(--text-secondary);text-align:center;">
+                <div><i class="fas fa-university me-1 text-primary"></i><span id="qrBankName"></span></div>
+                <div style="margin-top:0.2rem;"><i class="fas fa-credit-card me-1 text-info"></i>STK: <strong id="qrAccountNo"></strong></div>
+                <div style="margin-top:0.2rem;"><i class="fas fa-user me-1 text-success"></i><span id="qrAccountName"></span></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.4rem;background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.2);border-radius:8px;padding:0.5rem 0.75rem;margin-top:0.75rem;">
+                <i class="fas fa-info-circle" style="color:#f59e0b;font-size:0.8rem;"></i>
+                <span style="font-size:0.7rem;color:var(--text-secondary);">Số tiền & nội dung chuyển khoản đã được điền sẵn trong mã QR</span>
+            </div>
+        </div>
+        <div class="qr-modal-footer">
+            <button class="btn btn-outline-secondary" onclick="closeQRModal()" style="flex:1;">
+                <i class="fas fa-arrow-left me-1"></i>Quay Lại
+            </button>
+            <button class="btn btn-primary btn-lg" onclick="confirmBankTransfer()" style="flex:2;font-weight:700;" id="confirmTransferBtn">
+                <i class="fas fa-check-circle me-1"></i>Xác Nhận Đã Chuyển Khoản
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Search Dropdown + Loyalty + QR Modal Styles -->
+<style>
+    .search-dropdown {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        z-index: 100;
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-lg);
+        max-height: 300px;
+        overflow-y: auto;
+        margin-top: 4px;
+    }
+    .search-item {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.6rem 1rem;
+        cursor: pointer;
+        transition: background 150ms ease;
+        border-bottom: 1px solid var(--surface-border);
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--primary-glow); }
+    .search-item img {
+        width: 40px;
+        height: 40px;
+        object-fit: cover;
+        border-radius: 8px;
+    }
+    .search-item-placeholder {
+        width: 40px;
+        height: 40px;
+        background: var(--surface-alt);
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+    }
+    .search-item-name { font-weight: 600; font-size: 0.85rem; }
+    .search-item-price { font-weight: 700; color: var(--primary); font-size: 0.8rem; }
+
+    .payment-method-btn {
+        flex: 1;
+        background: var(--surface-alt);
+        border: 1px solid var(--surface-border);
+        color: var(--text-secondary);
+        font-size: 0.7rem;
+        font-weight: 600;
+        padding: 0.35rem 0.5rem;
+        border-radius: 6px;
+        transition: all 150ms ease;
+    }
+    .payment-method-btn:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+    .payment-method-btn.active {
+        background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(6,182,212,0.15));
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+    /* ===== VietQR Modal ===== */
+    .qr-modal-overlay {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.6);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        z-index: 10000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: qrFadeIn 0.25s ease;
+    }
+    @@keyframes qrFadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+    @@keyframes qrSlideUp {
+        from { transform: translateY(30px) scale(0.97); opacity: 0; }
+        to { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .qr-modal {
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+        border-radius: 20px;
+        box-shadow: 0 24px 64px rgba(0,0,0,0.35);
+        width: 420px;
+        max-width: 95vw;
+        max-height: 95vh;
+        overflow: hidden;
+        animation: qrSlideUp 0.3s ease;
+    }
+    .qr-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid var(--surface-border);
+    }
+    .qr-modal-body {
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 0.75rem;
+    }
+    .qr-amount-display {
+        text-align: center;
+        padding: 0.5rem 0;
+    }
+    .qr-image-container {
+        padding: 0.75rem;
+        background: linear-gradient(135deg, rgba(99,102,241,0.05), rgba(6,182,212,0.05));
+        border-radius: 16px;
+        border: 2px dashed rgba(99,102,241,0.2);
+    }
+    .qr-modal-footer {
+        display: flex;
+        gap: 0.75rem;
+        padding: 1rem 1.5rem 1.25rem;
+        border-top: 1px solid var(--surface-border);
+    }
+    /* ===== Barcode Scanner ===== */
+    .barcode-scan-btn {
+        background: linear-gradient(135deg, #06b6d4, #10b981) !important;
+        border: none !important;
+        color: white !important;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 0.5rem 0.85rem;
+        border-radius: 10px;
+        transition: all 200ms ease;
+        box-shadow: 0 2px 8px rgba(6,182,212,0.25);
+    }
+    .barcode-scan-btn:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 4px 16px rgba(6,182,212,0.35);
+        color: white !important;
+    }
+    .scanner-modal-overlay {
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.6);
+        backdrop-filter: blur(6px);
+        z-index: 10001;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: qrFadeIn 0.25s ease;
+    }
+    .scanner-modal {
+        background: var(--surface);
+        border: 1px solid var(--surface-border);
+        border-radius: 20px;
+        box-shadow: 0 24px 64px rgba(0,0,0,0.35);
+        width: 460px;
+        max-width: 95vw;
+        overflow: hidden;
+        animation: qrSlideUp 0.3s ease;
+    }
+    .scanner-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid var(--surface-border);
+    }
+    .scanner-modal-body {
+        padding: 1.25rem;
+    }
+    .scanner-status {
+        text-align: center;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--text-secondary);
+        padding: 0.5rem;
+        margin-top: 0.5rem;
+        border-radius: 8px;
+        background: rgba(6,182,212,0.06);
+    }
+    .scanner-status.success {
+        color: #10b981;
+        background: rgba(16,185,129,0.1);
+    }
+    .scanner-status.error {
+        color: #ef4444;
+        background: rgba(239,68,68,0.1);
+    }
+</style>
+
+@section Scripts {
+    <script src="https://unpkg.com/html5-qrcode@@2.3.8/html5-qrcode.min.js"></script>
+    <script>
+        let cart = [];
+        let searchTimeout;
+        let selectedCustomer = null; // { id, name, phone, loyaltyPoints, maxDiscount }
+        let isNewCustomer = false;
+        let selectedPaymentMethod = 'Cash';
+        let html5QrcodeScanner = null;
+        let activePromotions = [];
+        let selectedPromotion = null;
+
+        // Load active promotions on page load
+        (async function loadPromotions() {
+            try {
+                const res = await fetch('/Promotions/GetActivePromotions');
+                activePromotions = await res.json();
+                const select = document.getElementById('promotionSelect');
+                activePromotions.forEach(p => {
+                    const opt = document.createElement('option');
+                    opt.value = p.id;
+                    const label = p.discountType === 'Percentage'
+                        ? `${p.name} (Giảm ${p.discountValue}%${p.maxDiscountAmount > 0 ? ', tối đa ' + p.maxDiscountAmount.toLocaleString() + '₫' : ''})`
+                        : `${p.name} (Giảm ${p.discountValue.toLocaleString()}₫)`;
+                    opt.textContent = label;
+                    opt.dataset.type = p.discountType;
+                    opt.dataset.value = p.discountValue;
+                    opt.dataset.min = p.minOrderAmount;
+                    opt.dataset.max = p.maxDiscountAmount;
+                    opt.dataset.name = p.name;
+                    select.appendChild(opt);
+                });
+            } catch (e) { console.log('No promotions loaded'); }
+        })();
+
+        function applyPromotion() {
+            const select = document.getElementById('promotionSelect');
+            const opt = select.selectedOptions[0];
+            if (!opt || !opt.value) {
+                selectedPromotion = null;
+                document.getElementById('promotionInfo').style.display = 'none';
+            } else {
+                selectedPromotion = {
+                    id: parseInt(opt.value),
+                    name: opt.dataset.name,
+                    discountType: opt.dataset.type,
+                    discountValue: parseFloat(opt.dataset.value),
+                    minOrderAmount: parseFloat(opt.dataset.min),
+                    maxDiscountAmount: parseFloat(opt.dataset.max)
+                };
+                document.getElementById('promoLabel').textContent = selectedPromotion.name;
+                document.getElementById('promotionInfo').style.display = 'block';
+            }
+            updateTotals();
+        }
+
+        function calcPromoDiscount(subtotal) {
+            if (!selectedPromotion) return 0;
+            if (subtotal < selectedPromotion.minOrderAmount) return 0;
+            let disc = 0;
+            if (selectedPromotion.discountType === 'Percentage') {
+                disc = subtotal * selectedPromotion.discountValue / 100;
+                if (selectedPromotion.maxDiscountAmount > 0 && disc > selectedPromotion.maxDiscountAmount) {
+                    disc = selectedPromotion.maxDiscountAmount;
+                }
+            } else {
+                disc = selectedPromotion.discountValue;
+            }
+            return Math.min(disc, subtotal);
+        }
+
+        // ===== Product Search & Filter =====
+        document.getElementById('categoryFilter').addEventListener('change', filterProducts);
+
+        document.getElementById('searchProduct').addEventListener('input', function(e) {
+            const query = e.target.value.trim();
+            filterProducts();
+
+            clearTimeout(searchTimeout);
+            if (query.length < 1) {
+                document.getElementById('searchResults').style.display = 'none';
+                return;
+            }
+
+            searchTimeout = setTimeout(async () => {
+                try {
+                    const res = await fetch(`/POS/SearchProducts?query=${encodeURIComponent(query)}`);
+                    const data = await res.json();
+                    const dropdown = document.getElementById('searchResults');
+                    if (data.length === 0) {
+                        dropdown.innerHTML = '<div style="padding:1rem;text-align:center;color:var(--text-muted);font-size:0.85rem;">Không tìm thấy sản phẩm</div>';
+                    } else {
+                        dropdown.innerHTML = data.map(p => `
+                            <div class="search-item" onclick="addToCart(${p.id}, '${p.name.replace(/'/g, "\\'")}', ${p.price}, '${p.stockQuantity}'); document.getElementById('searchResults').style.display='none'; document.getElementById('searchProduct').value='';">
+                                ${p.imageUrl ? `<img src="${p.imageUrl}" alt="" onerror="this.style.display='none'">` : `<div class="search-item-placeholder"><i class="fas fa-mug-hot"></i></div>`}
+                                <div style="flex:1;">
+                                    <div class="search-item-name">${p.name}</div>
+                                    <div class="search-item-price">${p.price.toLocaleString()} ₫</div>
+                                </div>
+                                <span class="badge bg-info" style="font-size:0.65rem;">Kho: ${p.stockQuantity}</span>
+                            </div>
+                        `).join('');
+                    }
+                    dropdown.style.display = 'block';
+                } catch (err) { console.error(err); }
+            }, 300);
+        });
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.pos-search-bar')) {
+                document.getElementById('searchResults').style.display = 'none';
+            }
+        });
+
+        function filterProducts() {
+            const categoryId = document.getElementById('categoryFilter').value;
+            const search = document.getElementById('searchProduct').value.toLowerCase();
+            document.querySelectorAll('.product-item').forEach(p => {
+                const matchCategory = categoryId === 'all' || p.dataset.category === categoryId;
+                const matchSearch = !search || p.dataset.name.includes(search);
+                p.style.display = (matchCategory && matchSearch) ? 'block' : 'none';
+            });
+        }
+
+        // ===== Customer Loyalty =====
+        // Enter key on phone input triggers lookup
+        document.getElementById('customerPhone').addEventListener('keyup', function(e) {
+            if (e.key === 'Enter') lookupCustomer();
+        });
+
+        async function lookupCustomer() {
+            const phone = document.getElementById('customerPhone').value.trim();
+            if (!phone) {
+                showToast('⚠️ Vui lòng nhập số điện thoại', true);
+                return;
+            }
+
+            const btn = document.getElementById('lookupBtn');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+            try {
+                const res = await fetch(`/POS/LookupCustomer?phone=${encodeURIComponent(phone)}`);
+                const data = await res.json();
+
+                if (data.found) {
+                    // Existing loyal customer
+                    selectedCustomer = {
+                        id: data.id,
+                        name: data.name,
+                        phone: data.phone,
+                        loyaltyPoints: data.loyaltyPoints,
+                        maxDiscount: data.maxDiscount
+                    };
+                    isNewCustomer = false;
+
+                    document.getElementById('customerName').innerText = data.name;
+                    document.getElementById('customerPhoneDisplay').innerText = '📱 ' + data.phone;
+                    document.getElementById('customerPoints').innerText = Math.floor(data.loyaltyPoints) + ' điểm';
+
+                    document.getElementById('customerInfo').style.display = 'block';
+                    document.getElementById('newCustomerForm').style.display = 'none';
+
+                    // Show redeem section if customer has points
+                    if (data.loyaltyPoints > 0) {
+                        document.getElementById('redeemSection').style.display = 'block';
+                        document.getElementById('pointsToRedeem').max = Math.floor(data.loyaltyPoints);
+                        document.getElementById('pointsToRedeem').value = 0;
+                    } else {
+                        document.getElementById('redeemSection').style.display = 'none';
+                    }
+
+                    showToast('✅ Chào mừng ' + data.name + '! (' + Math.floor(data.loyaltyPoints) + ' điểm)');
+                    updateTotals();
+                } else {
+                    // New customer — show registration form
+                    document.getElementById('customerInfo').style.display = 'none';
+                    document.getElementById('newCustomerForm').style.display = 'block';
+                    document.getElementById('newCustomerName').focus();
+                    selectedCustomer = null;
+                    isNewCustomer = true;
+                    showToast('📋 Khách mới — Có muốn đăng ký thân thiết?');
+                }
+            } catch (err) {
+                showToast('❌ Lỗi tra cứu', true);
+            }
+
+            btn.innerHTML = '<i class="fas fa-search"></i>';
+        }
+
+        function confirmNewCustomer() {
+            const name = document.getElementById('newCustomerName').value.trim();
+            if (!name) {
+                showToast('⚠️ Vui lòng nhập tên khách hàng', true);
+                return;
+            }
+            const phone = document.getElementById('customerPhone').value.trim();
+            selectedCustomer = { id: null, name, phone, loyaltyPoints: 0, maxDiscount: 0 };
+            isNewCustomer = true;
+
+            // Show as registered
+            document.getElementById('customerName').innerText = name + ' (Mới)';
+            document.getElementById('customerPhoneDisplay').innerText = '📱 ' + phone;
+            document.getElementById('customerPoints').innerText = '0 điểm';
+
+            document.getElementById('customerInfo').style.display = 'block';
+            document.getElementById('newCustomerForm').style.display = 'none';
+            document.getElementById('redeemSection').style.display = 'none';
+
+            showToast('✅ Đã đăng ký khách hàng: ' + name);
+        }
+
+        function cancelNewCustomer() {
+            document.getElementById('newCustomerForm').style.display = 'none';
+            isNewCustomer = false;
+            selectedCustomer = null;
+        }
+
+        function clearCustomer() {
+            selectedCustomer = null;
+            isNewCustomer = false;
+            document.getElementById('customerInfo').style.display = 'none';
+            document.getElementById('newCustomerForm').style.display = 'none';
+            document.getElementById('customerPhone').value = '';
+            document.getElementById('pointsToRedeem').value = 0;
+            updateTotals();
+        }
+
+        function updateDiscount() {
+            const points = parseInt(document.getElementById('pointsToRedeem').value) || 0;
+            const maxPoints = selectedCustomer ? Math.floor(selectedCustomer.loyaltyPoints) : 0;
+            const clampedPoints = Math.min(Math.max(0, points), maxPoints);
+            document.getElementById('pointsToRedeem').value = clampedPoints;
+            document.getElementById('discountPreview').innerText = (clampedPoints * 100).toLocaleString();
+            updateTotals();
+        }
+
+        // ===== Cart Management =====
+        function addToCart(id, name, price, stock) {
+            const existing = cart.find(i => i.productId === id);
+            const stockNum = parseInt(stock) || 999;
+
+            if (existing) {
+                if (existing.quantity >= stockNum) {
+                    showToast('⚠️ Đã đạt số lượng tối đa trong kho!', true);
+                    return false;
+                }
+                existing.quantity++;
+            } else {
+                cart.push({ productId: id, name, price, quantity: 1, maxStock: stockNum });
+            }
+            renderCart();
+            showToast('✅ Đã thêm ' + name);
+            return true;
+        }
+
+        function updateQty(id, delta) {
+            const item = cart.find(i => i.productId === id);
+            if (item) {
+                const newQty = item.quantity + delta;
+                if (newQty > item.maxStock) {
+                    showToast('⚠️ Vượt quá số lượng tồn kho!', true);
+                    return;
+                }
+                item.quantity = newQty;
+                if (item.quantity <= 0) cart = cart.filter(i => i.productId !== id);
+                renderCart();
+            }
+        }
+
+        function removeItem(id) {
+            cart = cart.filter(i => i.productId !== id);
+            renderCart();
+        }
+
+        function clearCart() {
+            cart = [];
+            renderCart();
+        }
+
+        function renderCart() {
+            const body = document.getElementById('cartBody');
+
+            if (cart.length === 0) {
+                body.innerHTML = '<div class="empty-state" id="emptyCart"><i class="fas fa-shopping-basket"></i><p>Giỏ hàng trống<br/><small>Click sản phẩm để thêm</small></p></div>';
+                document.getElementById('checkoutBtn').disabled = true;
+            } else {
+                let html = '';
+                cart.forEach(item => {
+                    const subtotal = item.price * item.quantity;
+                    html += `
+                    <div class="pos-cart-item">
+                        <div class="pos-cart-item-name" title="${item.name}">${item.name}</div>
+                        <div class="pos-qty-controls">
+                            <button onclick="updateQty(${item.productId}, -1)">−</button>
+                            <div class="qty-value">${item.quantity}</div>
+                            <button onclick="updateQty(${item.productId}, 1)">+</button>
+                        </div>
+                        <div class="pos-cart-item-price">${subtotal.toLocaleString()} ₫</div>
+                        <button class="btn btn-sm text-danger" onclick="removeItem(${item.productId})" style="background:none;border:none;padding:2px 6px;">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>`;
+                });
+                body.innerHTML = html;
+                document.getElementById('checkoutBtn').disabled = false;
+            }
+            updateTotals();
+        }
+
+        function updateTotals() {
+            let subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+            let loyaltyDiscount = 0;
+            const pointsInput = document.getElementById('pointsToRedeem');
+            const discountRow = document.getElementById('discountRow');
+
+            if (selectedCustomer && parseInt(pointsInput.value) > 0) {
+                const points = parseInt(pointsInput.value) || 0;
+                loyaltyDiscount = points * 100;
+                if (loyaltyDiscount > subtotal) loyaltyDiscount = subtotal;
+                discountRow.style.display = 'flex';
+                discountRow.style.setProperty('display', 'flex', 'important');
+            } else {
+                discountRow.style.display = 'none';
+                discountRow.style.setProperty('display', 'none', 'important');
+            }
+
+            // Promotion discount
+            let promoDiscount = calcPromoDiscount(subtotal);
+            const promoRow = document.getElementById('promoDiscountRow');
+            if (promoDiscount > 0) {
+                promoRow.style.display = 'flex';
+                promoRow.style.setProperty('display', 'flex', 'important');
+                document.getElementById('cartPromoDiscount').innerText = '-' + Math.floor(promoDiscount).toLocaleString() + ' ₫';
+                if (document.getElementById('promoDiscount')) {
+                    document.getElementById('promoDiscount').innerText = '-' + Math.floor(promoDiscount).toLocaleString() + ' ₫';
+                }
+                // Check min order
+                if (selectedPromotion && subtotal < selectedPromotion.minOrderAmount) {
+                    document.getElementById('promotionInfo').querySelector('div').style.borderColor = 'rgba(239,68,68,0.3)';
+                } else if (document.getElementById('promotionInfo').querySelector('div')) {
+                    document.getElementById('promotionInfo').querySelector('div').style.borderColor = 'transparent';
+                }
+            } else {
+                promoRow.style.display = 'none';
+                promoRow.style.setProperty('display', 'none', 'important');
+            }
+
+            const total = Math.max(0, subtotal - loyaltyDiscount - promoDiscount);
+
+            document.getElementById('cartSubtotal').innerText = subtotal.toLocaleString() + ' ₫';
+            document.getElementById('cartDiscount').innerText = '-' + loyaltyDiscount.toLocaleString() + ' ₫';
+            document.getElementById('cartTotal').innerText = Math.floor(total).toLocaleString() + ' ₫';
+            updateChange();
+        }
+
+        // ===== Payment Method =====
+        let bankSettings = null; // cached bank config
+
+        function selectPaymentMethod(method, btn) {
+            selectedPaymentMethod = method;
+            document.querySelectorAll('.payment-method-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+
+            const cashSection = document.getElementById('cashSection');
+            if (method === 'Cash') {
+                cashSection.style.display = 'block';
+            } else {
+                cashSection.style.display = 'none';
+                document.getElementById('changeRow').style.display = 'none';
+            }
+        }
+
+        function updateChange() {
+            const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+            let loyaltyDisc = 0;
+            if (selectedCustomer && parseInt(document.getElementById('pointsToRedeem').value) > 0) {
+                const points = parseInt(document.getElementById('pointsToRedeem').value) || 0;
+                loyaltyDisc = points * 100;
+                if (loyaltyDisc > subtotal) loyaltyDisc = subtotal;
+            }
+            const promoDisc = calcPromoDiscount(subtotal);
+            const finalTotal = Math.max(0, subtotal - loyaltyDisc - promoDisc);
+            const received = parseInt(document.getElementById('amountReceived').value) || 0;
+            const change = received - finalTotal;
+
+            const changeRow = document.getElementById('changeRow');
+            if (received > 0 && change >= 0) {
+                changeRow.style.display = 'block';
+                document.getElementById('changeAmount').innerText = Math.floor(change).toLocaleString() + ' ₫';
+            } else {
+                changeRow.style.display = 'none';
+            }
+        }
+
+        // ===== Bank name lookup =====
+        const bankNames = {
+            '970436':'Vietcombank','970418':'BIDV','970415':'VietinBank','970405':'Agribank',
+            '970422':'MB Bank','970407':'Techcombank','970416':'ACB','970432':'VPBank',
+            '970423':'TPBank','970448':'OCB','970403':'Sacombank','970441':'VIB',
+            '970426':'MSB','970431':'Eximbank','970443':'SHB','970454':'BVB',
+            '970429':'SCB','970414':'OceanBank','970406':'DongABank','970452':'KienLongBank',
+            '970430':'PGBank','970400':'SaigonBank','970412':'PVcomBank','970425':'ABBank',
+            '970433':'VietBank','970409':'BacABank','970437':'HDBank','970408':'GPBank',
+            '970446':'Co-opBank','970440':'SeABank','970427':'VietABank','970439':'NCB',
+            '970424':'Shinhan VN','970434':'IndovinaBank','970449':'LPBank','970457':'Woori',
+            '970421':'VRB','970428':'NamABank','970438':'BaoVietBank','970410':'Standard Chartered',
+            '970458':'UOB','970419':'HSBC','970462':'Kookmin','970463':'CIMB',
+            '970442':'Hong Leong','546034':'CAKE','546035':'Ubank','963388':'Timo'
+        };
+
+        // ===== VietQR Modal Functions =====
+        function showQRModal(totalAmount, orderId) {
+            if (!bankSettings || !bankSettings.configured) {
+                showToast('⚠️ Chưa cấu hình tài khoản ngân hàng! Vào Cài Đặt → Cấu hình VietQR', true);
+                return false;
+            }
+
+            const modal = document.getElementById('qrModal');
+            document.getElementById('qrTotalAmount').textContent = totalAmount.toLocaleString() + ' ₫';
+
+            // Build QR URL
+            const addInfo = `Thanh toan don ${orderId || 'SmartPOS'}`;
+            const qrUrl = `https://img.vietqr.io/image/${bankSettings.bankId}-${bankSettings.accountNumber}-compact2.png?amount=${totalAmount}&addInfo=${encodeURIComponent(addInfo)}&accountName=${encodeURIComponent(bankSettings.accountName)}`;
+
+            const img = document.getElementById('qrPaymentImg');
+            const loading = document.getElementById('qrLoading');
+            img.style.display = 'none';
+            loading.style.display = 'flex';
+            img.src = qrUrl;
+
+            // Bank info
+            document.getElementById('qrBankName').textContent = bankNames[bankSettings.bankId] || bankSettings.bankId;
+            document.getElementById('qrAccountNo').textContent = bankSettings.accountNumber;
+            document.getElementById('qrAccountName').textContent = bankSettings.accountName;
+
+            modal.style.display = 'flex';
+            return true;
+        }
+
+        function closeQRModal() {
+            document.getElementById('qrModal').style.display = 'none';
+            // Re-enable checkout button
+            const btn = document.getElementById('checkoutBtn');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check-circle me-2"></i>THANH TOÁN';
+        }
+
+        async function confirmBankTransfer() {
+            const btn = document.getElementById('confirmTransferBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Đang xử lý...';
+            document.getElementById('qrModal').style.display = 'none';
+            await doCheckout();
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-check-circle me-1"></i>Xác Nhận Đã Chuyển Khoản';
+        }
+
+        // ===== Checkout =====
+        async function checkout() {
+            if (cart.length === 0) return;
+            const btn = document.getElementById('checkoutBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Đang xử lý...';
+
+            // If Bank Transfer → show QR modal first
+            if (selectedPaymentMethod === 'BankTransfer') {
+                // Load bank settings if not cached
+                if (!bankSettings) {
+                    try {
+                        const res = await fetch('/POS/GetBankSettings');
+                        bankSettings = await res.json();
+                    } catch (e) {
+                        showToast('❌ Không thể tải cấu hình ngân hàng', true);
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fas fa-check-circle me-2"></i>THANH TOÁN';
+                        return;
+                    }
+                }
+
+                // Calculate total for QR
+                let subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+                let discount = 0;
+                if (selectedCustomer && parseInt(document.getElementById('pointsToRedeem').value) > 0) {
+                    discount = (parseInt(document.getElementById('pointsToRedeem').value) || 0) * 100;
+                    if (discount > subtotal) discount = subtotal;
+                }
+                const promoDisc = calcPromoDiscount(subtotal);
+                const totalForQR = Math.max(0, subtotal - discount - promoDisc);
+
+                if (!showQRModal(totalForQR)) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check-circle me-2"></i>THANH TOÁN';
+                }
+                return; // Wait for user to confirm in modal
+            }
+
+            // For Cash / Card → checkout immediately
+            await doCheckout();
+        }
+
+        async function doCheckout() {
+            const btn = document.getElementById('checkoutBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Đang xử lý...';
+
+            const pointsToRedeem = selectedCustomer ? (parseInt(document.getElementById('pointsToRedeem').value) || 0) : 0;
+
+            const request = {
+                customerId: selectedCustomer?.id || null,
+                customerPhone: selectedCustomer?.phone || document.getElementById('customerPhone').value.trim() || null,
+                customerName: isNewCustomer ? (document.getElementById('newCustomerName')?.value?.trim() || selectedCustomer?.name) : null,
+                pointsToRedeem: pointsToRedeem,
+                paymentMethod: selectedPaymentMethod,
+                amountReceived: selectedPaymentMethod === 'Cash' ? (parseInt(document.getElementById('amountReceived').value) || 0) : 0,
+                promotionId: selectedPromotion?.id || null,
+                items: cart.map(i => ({ productId: i.productId, quantity: i.quantity }))
+            };
+
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+
+            try {
+                const res = await fetch('/POS/Checkout', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+                    body: JSON.stringify(request)
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    let msg = `✅ Đơn #${data.orderId} — ${data.total.toLocaleString()}₫`;
+                    if (data.pointsEarned > 0) {
+                        msg += ` | +${Math.floor(data.pointsEarned)} điểm`;
+                    }
+                    if (data.pointsUsed > 0) {
+                        msg += ` | Đã dùng ${Math.floor(data.pointsUsed)} điểm`;
+                    }
+                    if (data.changeAmount > 0) {
+                        msg += ` | Thừa: ${data.changeAmount.toLocaleString()}₫`;
+                    }
+                    if (selectedPaymentMethod === 'BankTransfer') {
+                        msg += ' | 💳 Chuyển khoản';
+                    }
+                    showToast(msg);
+                    clearCart();
+                    clearCustomer();
+                    setTimeout(() => window.location.reload(), 2000);
+                } else {
+                    const err = await res.text();
+                    showToast('❌ ' + err, true);
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fas fa-check-circle me-2"></i>THANH TOÁN';
+                }
+            } catch (e) {
+                showToast('❌ Lỗi kết nối', true);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fas fa-check-circle me-2"></i>THANH TOÁN';
+            }
+        }
+
+        function showToast(message, isError = false) {
+            // Ensure toast container exists
+            let container = document.getElementById('toastContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'toastContainer';
+                container.style.cssText = 'position:fixed;top:20px;right:20px;z-index:99999;display:flex;flex-direction:column;gap:10px;pointer-events:none;max-width:450px;';
+                document.body.appendChild(container);
+            }
+
+            const el = document.createElement('div');
+            el.style.cssText = `pointer-events:auto;padding:12px 20px;border-radius:10px;font-family:Inter,sans-serif;font-weight:600;font-size:0.9rem;color:white;background:${isError ? '#ef4444' : '#10b981'};box-shadow:0 8px 24px rgba(0,0,0,0.15);transform:translateX(120%);transition:transform 0.35s cubic-bezier(0.21,1.02,0.73,1),opacity 0.3s ease;opacity:1;`;
+            el.innerText = message;
+            container.appendChild(el);
+
+            // Slide in
+            requestAnimationFrame(() => {
+                el.style.transform = 'translateX(0)';
+            });
+
+            // Auto dismiss
+            setTimeout(() => {
+                el.style.transform = 'translateX(120%)';
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 350);
+            }, 3500);
+        }
+
+        // ===== Barcode Scanner Functions =====
+        let lastScannedCode = '';
+        let scanCooldown = false;
+        let scannerIsRunning = false;
+
+        let availableCameras = [];
+
+        async function openBarcodeScanner() {
+            const modal = document.getElementById('barcodeScannerModal');
+            modal.style.display = 'flex';
+            document.getElementById('manualBarcodeInput').value = '';
+            const status = document.getElementById('scannerStatus');
+            status.className = 'scanner-status';
+            status.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Đang tìm camera...';
+
+            // Cleanup previous
+            await cleanupScanner();
+
+            try {
+                // Enumerate all cameras
+                availableCameras = await Html5Qrcode.getCameras();
+                if (!availableCameras || availableCameras.length === 0) {
+                    status.className = 'scanner-status error';
+                    status.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Không tìm thấy camera nào. Vui lòng nhập mã thủ công.';
+                    return;
+                }
+
+                // Populate camera selector dropdown
+                const select = document.getElementById('cameraSelect');
+                select.innerHTML = '';
+                availableCameras.forEach((cam, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = cam.id;
+                    opt.textContent = cam.label || `Camera ${idx + 1}`;
+                    select.appendChild(opt);
+                });
+                document.getElementById('cameraSelectorRow').style.display = 'block';
+
+                // Auto-select: prefer real webcam (skip DroidCam / virtual cameras)
+                let selectedCamId = availableCameras[0].id;
+                const realCam = availableCameras.find(c => {
+                    const label = (c.label || '').toLowerCase();
+                    return !label.includes('droidcam') && !label.includes('virtual') && !label.includes('obs');
+                });
+                if (realCam) {
+                    selectedCamId = realCam.id;
+                }
+                select.value = selectedCamId;
+
+                // Start scanner with selected camera
+                await startScannerWithCamera(selectedCamId);
+
+            } catch(err) {
+                status.className = 'scanner-status error';
+                status.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Không thể truy cập camera. Kiểm tra quyền truy cập camera trong trình duyệt.';
+                console.error('Camera enumeration error:', err);
+            }
+        }
+
+        async function startScannerWithCamera(cameraId) {
+            const status = document.getElementById('scannerStatus');
+            status.className = 'scanner-status';
+            status.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Đang khởi tạo camera...';
+
+            // Cleanup existing scanner
+            await cleanupScanner();
+
+            html5QrcodeScanner = new Html5Qrcode("barcodeScannerView");
+
+            try {
+                await html5QrcodeScanner.start(
+                    cameraId,
+                    {
+                        fps: 10,
+                        qrbox: { width: 280, height: 100 },
+                        aspectRatio: 1.5,
+                    },
+                    onBarcodeScanned,
+                    (errorMessage) => { /* ignore */ }
+                );
+                scannerIsRunning = true;
+                status.className = 'scanner-status';
+                status.innerHTML = '<i class="fas fa-video me-1"></i>Camera đang hoạt động — Hướng vào mã vạch...';
+            } catch(err) {
+                scannerIsRunning = false;
+                status.className = 'scanner-status error';
+                status.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Camera không hoạt động. Thử chọn camera khác hoặc nhập mã thủ công.';
+                console.error('Camera start error:', err);
+            }
+        }
+
+        async function switchCamera() {
+            const cameraId = document.getElementById('cameraSelect').value;
+            if (cameraId) {
+                await startScannerWithCamera(cameraId);
+            }
+        }
+
+        async function cleanupScanner() {
+            if (html5QrcodeScanner) {
+                try {
+                    if (scannerIsRunning) {
+                        await html5QrcodeScanner.stop();
+                    }
+                    html5QrcodeScanner.clear();
+                } catch(e) { /* ignore */ }
+                html5QrcodeScanner = null;
+                scannerIsRunning = false;
+            }
+            document.getElementById('barcodeScannerView').innerHTML = '';
+            await new Promise(r => setTimeout(r, 200));
+        }
+
+        async function onBarcodeScanned(decodedText) {
+            // Prevent duplicate rapid scans
+            if (scanCooldown || decodedText === lastScannedCode) return;
+            scanCooldown = true;
+            lastScannedCode = decodedText;
+
+            // Play beep sound
+            try { document.getElementById('beepSound').play(); } catch(e) {}
+
+            const status = document.getElementById('scannerStatus');
+            status.className = 'scanner-status success';
+            status.innerHTML = `<i class="fas fa-check-circle me-1"></i>Đã quét: <strong>${decodedText}</strong> — Đang tra cứu...`;
+
+            await lookupBarcode(decodedText);
+
+            // Cooldown to prevent rapid re-scans
+            setTimeout(() => {
+                scanCooldown = false;
+                lastScannedCode = '';
+            }, 2000);
+        }
+
+        async function lookupBarcode(barcode) {
+            const status = document.getElementById('scannerStatus');
+            try {
+                const res = await fetch(`/POS/GetProductByBarcode?barcode=${encodeURIComponent(barcode)}`);
+                const data = await res.json();
+
+                if (data.found) {
+                    const added = addToCart(data.id, data.name, data.price, data.stockQuantity.toString());
+                    if (added) {
+                        status.className = 'scanner-status success';
+                        status.innerHTML = `<i class="fas fa-cart-plus me-1"></i>Đã thêm: <strong>${data.name}</strong> — ${data.price.toLocaleString()}₫`;
+                    } else {
+                        status.className = 'scanner-status error';
+                        status.innerHTML = `<i class="fas fa-exclamation-triangle me-1"></i><strong>${data.name}</strong> — không đủ số lượng trong kho`;
+                    }
+
+                    // Reset status after delay for next scan
+                    setTimeout(() => {
+                        status.className = 'scanner-status';
+                        status.innerHTML = '<i class="fas fa-video me-1"></i>Tiếp tục quét sản phẩm tiếp theo...';
+                    }, 1500);
+                } else {
+                    status.className = 'scanner-status error';
+                    status.innerHTML = `<i class="fas fa-times-circle me-1"></i>Không tìm thấy sản phẩm với mã: <strong>${barcode}</strong>`;
+                    showToast('⚠️ Không tìm thấy sản phẩm: ' + barcode, true);
+                }
+            } catch (e) {
+                status.className = 'scanner-status error';
+                status.innerHTML = '<i class="fas fa-exclamation-triangle me-1"></i>Lỗi tra cứu sản phẩm';
+                showToast('❌ Lỗi kết nối', true);
+            }
+        }
+
+        function manualBarcodeLookup() {
+            const barcode = document.getElementById('manualBarcodeInput').value.trim();
+            if (!barcode) {
+                showToast('⚠️ Vui lòng nhập mã vạch', true);
+                return;
+            }
+            lookupBarcode(barcode);
+        }
+
+        // Enter key on manual barcode input
+        document.getElementById('manualBarcodeInput')?.addEventListener('keyup', function(e) {
+            if (e.key === 'Enter') manualBarcodeLookup();
+        });
+
+        async function closeBarcodeScanner() {
+            document.getElementById('barcodeScannerModal').style.display = 'none';
+            await cleanupScanner();
+        }
+    </script>
+}

@@ -1,0 +1,245 @@
+@model IEnumerable<SmartPOS.Models.Product>
+
+@{
+    ViewData["Title"] = "Sản Phẩm";
+    var categories = ViewBag.Categories as IEnumerable<SmartPOS.Models.Category>;
+    var currentSearch = ViewBag.Search as string;
+    var currentCategoryId = (int?)ViewBag.CategoryId;
+    var hasFilter = !string.IsNullOrEmpty(currentSearch) || (currentCategoryId.HasValue && currentCategoryId.Value > 0);
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-box me-2 text-warning"></i>Quản Lý Sản Phẩm</h1>
+    <a asp-action="Create" class="btn btn-primary">
+        <i class="fas fa-plus me-1"></i> Thêm Sản Phẩm
+    </a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(16,185,129,0.12);color:#10b981;">
+        <i class="fas fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(239,68,68,0.12);color:#ef4444;">
+        <i class="fas fa-exclamation-circle me-1"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+@* ===== SEARCH & FILTER BAR ===== *@
+<div class="animate-in" style="
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+">
+    <form asp-action="Index" method="get" id="filterForm" style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;flex:1;">
+        @* Search Input *@
+        <div style="position:relative;flex:1;min-width:220px;max-width:400px;">
+            <i class="fas fa-search" style="
+                position:absolute;left:12px;top:50%;transform:translateY(-50%);
+                color:var(--text-muted);font-size:0.8rem;pointer-events:none;
+            "></i>
+            <input type="text" name="search" id="searchInput" value="@currentSearch"
+                   placeholder="Tìm theo tên hoặc mã vạch..."
+                   autocomplete="off"
+                   style="
+                       width:100%;
+                       padding:0.55rem 0.75rem 0.55rem 2.2rem;
+                       background:var(--surface-alt);
+                       border:1px solid var(--surface-border);
+                       border-radius:var(--radius-md);
+                       color:var(--text-primary);
+                       font-size:0.85rem;
+                       outline:none;
+                       transition:border-color 0.2s, box-shadow 0.2s;
+                   "
+                   onfocus="this.style.borderColor='var(--primary)';this.style.boxShadow='0 0 0 3px rgba(99,102,241,0.15)';"
+                   onblur="this.style.borderColor='var(--surface-border)';this.style.boxShadow='none';" />
+        </div>
+
+        @* Category Filter *@
+        <div style="position:relative;min-width:180px;">
+            <i class="fas fa-layer-group" style="
+                position:absolute;left:12px;top:50%;transform:translateY(-50%);
+                color:var(--text-muted);font-size:0.8rem;pointer-events:none;
+            "></i>
+            <select name="categoryId" id="categoryFilter"
+                    onchange="document.getElementById('filterForm').submit();"
+                    style="
+                        width:100%;
+                        padding:0.55rem 0.75rem 0.55rem 2.2rem;
+                        background:var(--surface-alt);
+                        border:1px solid var(--surface-border);
+                        border-radius:var(--radius-md);
+                        color:var(--text-primary);
+                        font-size:0.85rem;
+                        outline:none;
+                        appearance:auto;
+                        cursor:pointer;
+                        transition:border-color 0.2s;
+                    ">
+                <option value="">— Tất cả danh mục —</option>
+                @if (categories != null)
+                {
+                    @foreach (var cat in categories)
+                    {
+                        <option value="@cat.Id" selected="@(currentCategoryId == cat.Id ? "selected" : null)">@cat.Name</option>
+                    }
+                }
+            </select>
+        </div>
+
+        @* Search Button *@
+        <button type="submit" class="btn btn-primary btn-sm" style="padding:0.5rem 1rem;font-size:0.85rem;">
+            <i class="fas fa-search me-1"></i>Tìm Kiếm
+        </button>
+
+        @* Reset Button (only show when filters are active) *@
+        @if (hasFilter)
+        {
+            <a asp-action="Index" class="btn btn-outline-secondary btn-sm" style="padding:0.5rem 1rem;font-size:0.85rem;">
+                <i class="fas fa-times me-1"></i>Xóa Lọc
+            </a>
+        }
+    </form>
+
+    @* Result count badge *@
+    <div style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap;">
+        <i class="fas fa-box-open me-1"></i>
+        <span style="font-weight:600;color:var(--primary);">@Model.Count()</span> sản phẩm
+        @if (hasFilter)
+        {
+            <span>được tìm thấy</span>
+        }
+    </div>
+</div>
+
+<div class="table-container animate-in">
+    <table class="table">
+        <thead>
+            <tr>
+                <th style="width: 50px;">#</th>
+                <th>Sản Phẩm</th>
+                <th>Giá Gốc</th>
+                <th>Giá Bán</th>
+                <th>Lợi Nhuận</th>
+                <th>Tồn Kho</th>
+                <th>Danh Mục</th>
+                <th style="width: 160px;">Thao Tác</th>
+            </tr>
+        </thead>
+        <tbody>
+        @{ int idx = 1; }
+        @foreach (var item in Model)
+        {
+            var profit = item.Price - item.CostPrice;
+            var marginPercent = item.Price > 0 ? (profit / item.Price * 100) : 0;
+            var isLoss = profit < 0;
+            <tr>
+                <td class="text-muted">@(idx++)</td>
+                <td>
+                    <div class="d-flex align-items-center gap-2">
+                        @if (!string.IsNullOrEmpty(item.ImageUrl))
+                        {
+                            <img src="@item.ImageUrl" alt="@item.Name"
+                                 style="width:36px;height:36px;border-radius:8px;object-fit:cover;border:1px solid var(--surface-border);" />
+                        }
+                        else
+                        {
+                            <div style="width:36px;height:36px;border-radius:8px;background:var(--surface-alt);display:flex;align-items:center;justify-content:center;color:var(--text-muted);font-size:0.7rem;">
+                                <i class="fas fa-image"></i>
+                            </div>
+                        }
+                        <div>
+                            <span class="fw-semibold">@item.Name</span>
+                            @if (!string.IsNullOrEmpty(item.Barcode))
+                            {
+                                <div style="font-size:0.65rem;color:var(--text-muted);font-family:monospace;">
+                                    <i class="fas fa-barcode me-1" style="font-size:0.6rem;"></i>@item.Barcode
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </td>
+                <td style="color: var(--text-secondary); font-weight: 500;">
+                    @if (item.CostPrice > 0)
+                    {
+                        @item.CostPrice.ToString("N0")<span style="font-size:0.75rem;"> ₫</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted" style="font-size:0.8rem;">Chưa có</span>
+                    }
+                </td>
+                <td class="fw-bold" style="color: var(--primary);">@item.Price.ToString("N0") ₫</td>
+                <td>
+                    @if (item.CostPrice > 0)
+                    {
+                        <div style="font-weight: 700; color: @(isLoss ? "var(--danger)" : "var(--success)");">
+                            @(isLoss ? "" : "+")@profit.ToString("N0") ₫
+                        </div>
+                        <div style="font-size: 0.7rem; color: @(isLoss ? "var(--danger)" : "var(--success)");">
+                            @(isLoss ? "▼" : "▲") @marginPercent.ToString("N1")%
+                        </div>
+                    }
+                    else
+                    {
+                        <span class="text-muted" style="font-size:0.8rem;">—</span>
+                    }
+                </td>
+                <td>
+                    @if (item.StockQuantity > 10)
+                    {
+                        <span class="badge bg-success">@item.StockQuantity còn</span>
+                    }
+                    else if (item.StockQuantity > 0)
+                    {
+                        <span class="badge bg-warning">@item.StockQuantity còn</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-danger">Hết hàng</span>
+                    }
+                </td>
+                <td class="text-muted">@(item.Category?.Name ?? $"#{item.CategoryId}")</td>
+                <td>
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-pen"></i> Sửa
+                    </a>
+                    <a asp-action="Delete" asp-route-id="@item.Id" class="btn btn-sm btn-outline-danger">
+                        <i class="fas fa-trash"></i>
+                    </a>
+                </td>
+            </tr>
+        }
+        @if (!Model.Any())
+        {
+            <tr>
+                <td colspan="8">
+                    <div class="empty-state">
+                        <i class="fas fa-box-open"></i>
+                        @if (hasFilter)
+                        {
+                            <p>Không tìm thấy sản phẩm phù hợp.<br/><small><a asp-action="Index" style="color:var(--primary);">Xóa bộ lọc</a> để xem tất cả sản phẩm</small></p>
+                        }
+                        else
+                        {
+                            <p>Chưa có sản phẩm nào. Hãy thêm sản phẩm đầu tiên!</p>
+                        }
+                    </div>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

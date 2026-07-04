@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - SmartPOS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- Sidebar Overlay (mobile) -->
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-icon">
+                    <i class="fas fa-bolt"></i>
+                </div>
+                <div class="sidebar-brand-text">Smart<span>POS</span></div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <!-- POS Terminal - Featured Button -->
+                <div style="padding: 0.5rem 0 0.75rem;">
+                    <a asp-controller="POS" asp-action="Index"
+                       class="sidebar-pos-btn @(ViewContext.RouteData.Values["controller"]?.ToString() == "POS" ? "active" : "")">
+                        <div class="sidebar-pos-icon">
+                            <i class="fas fa-cash-register"></i>
+                        </div>
+                        <div class="sidebar-pos-text">
+                            <span>POS Terminal</span>
+                            <small>Bán hàng nhanh</small>
+                        </div>
+                        <i class="fas fa-chevron-right sidebar-pos-arrow"></i>
+                    </a>
+                </div>
+
+                <div class="sidebar-section-title">Tổng Quan</div>
+                <a asp-controller="Home" asp-action="Index"
+                   class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Home" ? "active" : "")">
+                    <i class="fas fa-chart-pie"></i> Dashboard
+                </a>
+                <a asp-controller="Orders" asp-action="Index"
+                   class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Orders" ? "active" : "")">
+                    <i class="fas fa-receipt"></i> Đơn Hàng
+                </a>
+
+                @if (User.IsInRole("Admin"))
+                {
+                    <div class="sidebar-section-title">Quản Lý</div>
+                    <a asp-controller="Products" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Products" ? "active" : "")">
+                        <i class="fas fa-box"></i> Sản Phẩm
+                        @if (ViewBag.LowStockCount != null && (int)ViewBag.LowStockCount > 0)
+                        {
+                            <span class="low-stock-badge" title="Sản phẩm sắp hết hàng">@ViewBag.LowStockCount</span>
+                        }
+                    </a>
+                    <a asp-controller="Categories" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Categories" ? "active" : "")">
+                        <i class="fas fa-tags"></i> Danh Mục
+                    </a>
+                    <a asp-controller="StockImports" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "StockImports" ? "active" : "")">
+                        <i class="fas fa-warehouse"></i> Nhập Kho
+                    </a>
+                    <a asp-controller="Suppliers" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Suppliers" ? "active" : "")">
+                        <i class="fas fa-truck"></i> Nhà Cung Cấp
+                    </a>
+                    <a asp-controller="Customers" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Customers" ? "active" : "")">
+                        <i class="fas fa-users"></i> Khách Hàng
+                    </a>
+                    <a asp-controller="Promotions" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Promotions" ? "active" : "")">
+                        <i class="fas fa-percent"></i> Khuyến Mãi
+                    </a>
+                    <a asp-controller="Staff" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Staff" ? "active" : "")">
+                        <i class="fas fa-user-cog"></i> Nhân Viên
+                    </a>
+
+                    <div class="sidebar-section-title">Báo Cáo</div>
+                    <a asp-controller="Reports" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Reports" ? "active" : "")">
+                        <i class="fas fa-chart-bar"></i> Báo Cáo Doanh Thu
+                    </a>
+                    <a asp-controller="InventoryAlerts" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "InventoryAlerts" ? "active" : "")">
+                        <i class="fas fa-exclamation-triangle"></i> Cảnh Báo Tồn Kho
+                        @if (ViewBag.LowStockCount != null && (int)ViewBag.LowStockCount > 0)
+                        {
+                            <span class="low-stock-badge" title="Sản phẩm cần nhập kho" style="background:#ef4444;">@ViewBag.LowStockCount</span>
+                        }
+                    </a>
+
+                    <div class="sidebar-section-title">Hệ Thống</div>
+                    <a asp-controller="Settings" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "Settings" ? "active" : "")">
+                        <i class="fas fa-cog"></i> Cài Đặt Cửa Hàng
+                    </a>
+                    <a asp-controller="ActivityLogs" asp-action="Index"
+                       class="sidebar-link @(ViewContext.RouteData.Values["controller"]?.ToString() == "ActivityLogs" ? "active" : "")">
+                        <i class="fas fa-clipboard-list"></i> Nhật Ký Hoạt Động
+                    </a>
+                }
+            </nav>
+
+            <div class="sidebar-footer">
+                <a asp-controller="Profile" asp-action="Index" style="text-decoration:none;display:flex;align-items:center;gap:0.5rem;">
+                    <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:white;font-size:0.75rem;font-weight:700;">
+                        <i class="fas fa-user"></i>
+                    </div>
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-size:0.8rem;font-weight:600;color:white;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                            @User.Identity?.Name
+                        </div>
+                        <div style="font-size:0.65rem;color:var(--text-muted);">
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <span style="color:#818cf8;">⚡ Admin</span>
+                            }
+                            else
+                            {
+                                <span style="color:#22d3ee;">👤 Nhân Viên</span>
+                            }
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="top-header-left">
+                    <button class="btn-sidebar-toggle" onclick="toggleSidebar()">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <span class="breadcrumb-text">
+                        <i class="fas fa-home me-1"></i> SmartPOS / @ViewData["Title"]
+                    </span>
+                </div>
+                <div class="top-header-right">
+                    <partial name="_LoginPartial" />
+                </div>
+            </header>
+
+            <!-- Page Content -->
+            <main class="content-area">
+                @RenderBody()
+            </main>
+
+            <!-- Footer -->
+            <footer class="app-footer">
+                &copy; 2026 SmartPOS — Hệ Thống Quản Lý Bán Hàng Cho Hộ Kinh Doanh Nhỏ
+            </footer>
+        </div>
+    </div>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('show');
+            document.getElementById('sidebarOverlay').classList.toggle('show');
+        }
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

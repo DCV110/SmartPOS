@@ -1,0 +1,545 @@
+@using SmartPOS.Models
+@using SmartPOS.Services
+@{
+    ViewData["Title"] = "Dashboard";
+    var chartLabels = ViewBag.ChartLabels as List<string> ?? new List<string>();
+    var chartData = ViewBag.ChartData as List<decimal> ?? new List<decimal>();
+    var topProductNames = ViewBag.TopProductNames as List<string> ?? new List<string>();
+    var topProductQties = ViewBag.TopProductQties as List<int> ?? new List<int>();
+    var recentOrders = ViewBag.RecentOrders as List<Order> ?? new List<Order>();
+    var lowStockProducts = ViewBag.LowStockProducts as List<Product> ?? new List<Product>();
+    var crossSellPairs = ViewBag.CrossSellPairs as List<ProductPairSuggestion> ?? new List<ProductPairSuggestion>();
+    var forecast = ViewBag.Forecast as RevenueForecastResult;
+}
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3 animate-in">
+        <div class="stat-card stat-revenue">
+            <div class="stat-icon">
+                <i class="fas fa-dollar-sign"></i>
+            </div>
+            <div class="stat-value">@(ViewBag.TotalRevenue != null ? ((decimal)ViewBag.TotalRevenue).ToString("N0") : "0") ₫</div>
+            <div class="stat-label">Tổng Doanh Thu</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3 animate-in">
+        <div class="stat-card stat-orders">
+            <div class="stat-icon">
+                <i class="fas fa-shopping-bag"></i>
+            </div>
+            <div class="stat-value">@ViewBag.TotalOrders</div>
+            <div class="stat-label">Tổng Đơn Hàng</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3 animate-in">
+        <div class="stat-card stat-products">
+            <div class="stat-icon">
+                <i class="fas fa-box"></i>
+            </div>
+            <div class="stat-value">@ViewBag.TotalProducts</div>
+            <div class="stat-label">Sản Phẩm</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3 animate-in">
+        <div class="stat-card stat-customers">
+            <div class="stat-icon">
+                <i class="fas fa-users"></i>
+            </div>
+            <div class="stat-value">@ViewBag.TotalCustomers</div>
+            <div class="stat-label">Khách Hàng</div>
+        </div>
+    </div>
+</div>
+
+<!-- Today's Summary -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 animate-in">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-calendar-day text-success"></i> Hôm Nay
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6">
+                        <div style="font-size: 1.75rem; font-weight: 800; color: var(--success);">@(ViewBag.TodayRevenue != null ? ((decimal)ViewBag.TodayRevenue).ToString("N0") : "0") ₫</div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 500;">Doanh Thu Hôm Nay</div>
+                    </div>
+                    <div class="col-6">
+                        <div style="font-size: 1.75rem; font-weight: 800; color: var(--primary);">@ViewBag.TodayOrders</div>
+                        <div style="font-size: 0.8rem; color: var(--text-muted); font-weight: 500;">Đơn Hàng Hôm Nay</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 animate-in">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-bolt text-warning"></i> Thao Tác Nhanh
+            </div>
+            <div class="card-body">
+                <div class="row g-2">
+                    <div class="col-6">
+                        <a asp-controller="POS" asp-action="Index" class="quick-action w-100">
+                            <div class="quick-action-icon" style="background: linear-gradient(135deg, #10b981, #059669); color: white;">
+                                <i class="fas fa-cash-register"></i>
+                            </div>
+                            <div class="quick-action-text">
+                                <h6>Bán Hàng</h6>
+                                <small>POS Terminal</small>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a asp-controller="Reports" asp-action="Index" class="quick-action w-100">
+                            <div class="quick-action-icon" style="background: linear-gradient(135deg, #6366f1, #4f46e5); color: white;">
+                                <i class="fas fa-chart-bar"></i>
+                            </div>
+                            <div class="quick-action-text">
+                                <h6>Báo Cáo</h6>
+                                <small>Xem thống kê</small>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════ -->
+<!-- AI & DATA MINING SECTION                          -->
+<!-- ═══════════════════════════════════════════════════ -->
+<div class="row g-3 mb-4">
+    <!-- AI Gợi Ý Combo (Cross-selling / Apriori) -->
+    <div class="col-md-7 animate-in">
+        <div class="card h-100" style="border: 1px solid rgba(139, 92, 246, 0.3); overflow: hidden;">
+            <div class="card-header d-flex align-items-center justify-content-between" style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(99, 102, 241, 0.05));">
+                <div class="d-flex align-items-center gap-2">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #8b5cf6, #6366f1); color: white; font-size: 0.85rem;">
+                        <i class="fas fa-brain"></i>
+                    </span>
+                    <div>
+                        <div style="font-weight: 700; font-size: 0.95rem;">AI Gợi Ý Combo</div>
+                        <div style="font-size: 0.7rem; color: var(--text-muted);">Thuật toán Apriori — Phân tích bán chéo</div>
+                    </div>
+                </div>
+                <span class="badge" style="background: linear-gradient(135deg, #8b5cf6, #6366f1); color: white; padding: 4px 10px; font-size: 0.7rem;">
+                    <i class="fas fa-robot me-1"></i>AI Powered
+                </span>
+            </div>
+            <div class="card-body">
+                @if (crossSellPairs.Any())
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var pair in crossSellPairs)
+                        {
+                            <div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: var(--surface-alt); transition: all 0.3s ease;"
+                                 onmouseover="this.style.transform='translateX(4px)'; this.style.boxShadow='0 4px 12px rgba(139,92,246,0.15)'"
+                                 onmouseout="this.style.transform=''; this.style.boxShadow=''">
+                                <!-- Product A Image -->
+                                <div style="flex-shrink: 0;">
+                                    @if (!string.IsNullOrEmpty(pair.ImageA))
+                                    {
+                                        <img src="@pair.ImageA" alt="@pair.ProductA" style="width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 2px solid rgba(139,92,246,0.2);" />
+                                    }
+                                    else
+                                    {
+                                        <div style="width: 42px; height: 42px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: flex; align-items: center; justify-content: center; color: white; font-size: 1rem;">
+                                            <i class="fas fa-box"></i>
+                                        </div>
+                                    }
+                                </div>
+                                <!-- Product A Name -->
+                                <div style="flex: 1; min-width: 0;">
+                                    <div style="font-weight: 700; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@pair.ProductA</div>
+                                </div>
+                                <!-- Arrow / Link Icon -->
+                                <div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; color: #8b5cf6;">
+                                    <i class="fas fa-link" style="font-size: 0.7rem;"></i>
+                                    <i class="fas fa-arrow-right" style="font-size: 0.65rem;"></i>
+                                </div>
+                                <!-- Product B Image -->
+                                <div style="flex-shrink: 0;">
+                                    @if (!string.IsNullOrEmpty(pair.ImageB))
+                                    {
+                                        <img src="@pair.ImageB" alt="@pair.ProductB" style="width: 42px; height: 42px; border-radius: 8px; object-fit: cover; border: 2px solid rgba(139,92,246,0.2);" />
+                                    }
+                                    else
+                                    {
+                                        <div style="width: 42px; height: 42px; border-radius: 8px; background: linear-gradient(135deg, #6366f1, #8b5cf6); display: flex; align-items: center; justify-content: center; color: white; font-size: 1rem;">
+                                            <i class="fas fa-box"></i>
+                                        </div>
+                                    }
+                                </div>
+                                <!-- Product B Name -->
+                                <div style="flex: 1; min-width: 0;">
+                                    <div style="font-weight: 700; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">@pair.ProductB</div>
+                                </div>
+                                <!-- Confidence Badge -->
+                                <div style="flex-shrink: 0; text-align: right;">
+                                    <div style="font-weight: 800; font-size: 0.95rem; color: #8b5cf6;">@pair.Confidence%</div>
+                                    <div style="font-size: 0.65rem; color: var(--text-muted);">Confidence</div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div style="margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: rgba(139, 92, 246, 0.08); font-size: 0.75rem; color: var(--text-secondary);">
+                        <i class="fas fa-info-circle me-1" style="color: #8b5cf6;"></i>
+                        <strong>Ý nghĩa:</strong> Khách mua sản phẩm A có <strong>@(crossSellPairs.First().Confidence)%</strong> xác suất cũng mua sản phẩm B cùng lúc. Hãy tạo combo để tăng doanh thu!
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state" style="padding: 2rem;">
+                        <i class="fas fa-brain" style="color: #8b5cf6; font-size: 2rem; margin-bottom: 0.5rem;"></i>
+                        <p style="margin: 0; color: var(--text-muted);">Cần thêm đơn hàng có nhiều sản phẩm để AI phân tích gợi ý combo</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Dự Báo Doanh Thu (Linear Regression) -->
+    <div class="col-md-5 animate-in">
+        <div class="card h-100" style="border: 1px solid rgba(16, 185, 129, 0.3); overflow: hidden;">
+            <div class="card-header d-flex align-items-center justify-content-between" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(6, 182, 212, 0.05));">
+                <div class="d-flex align-items-center gap-2">
+                    <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #10b981, #06b6d4); color: white; font-size: 0.85rem;">
+                        <i class="fas fa-chart-line"></i>
+                    </span>
+                    <div>
+                        <div style="font-weight: 700; font-size: 0.95rem;">Dự Báo Doanh Thu</div>
+                        <div style="font-size: 0.7rem; color: var(--text-muted);">Hồi quy Tuyến tính (Linear Regression)</div>
+                    </div>
+                </div>
+                <span class="badge" style="background: linear-gradient(135deg, #10b981, #06b6d4); color: white; padding: 4px 10px; font-size: 0.7rem;">
+                    <i class="fas fa-robot me-1"></i>AI Forecast
+                </span>
+            </div>
+            <div class="card-body">
+                @if (forecast != null)
+                {
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <div style="padding: 10px 12px; border-radius: 10px; background: var(--surface-alt); text-align: center;">
+                                <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px;">Xu Hướng</div>
+                                @{
+                                    var trendColor = forecast.Slope > 0 ? "#10b981" : forecast.Slope < 0 ? "#ef4444" : "#f59e0b";
+                                    var trendIcon = forecast.Slope > 0 ? "fa-arrow-trend-up" : forecast.Slope < 0 ? "fa-arrow-trend-down" : "fa-minus";
+                                }
+                                <div style="font-weight: 800; font-size: 1rem; color: @trendColor; margin-top: 2px;">
+                                    <i class="fas @trendIcon me-1"></i>@forecast.Trend
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div style="padding: 10px 12px; border-radius: 10px; background: var(--surface-alt); text-align: center;">
+                                <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px;">R² Score</div>
+                                @{
+                                    var r2Color = forecast.RSquared >= 0.7 ? "#10b981" : forecast.RSquared >= 0.4 ? "#f59e0b" : "#ef4444";
+                                    var r2Label = forecast.RSquared >= 0.7 ? "Tốt" : forecast.RSquared >= 0.4 ? "Trung bình" : "Thấp";
+                                }
+                                <div style="font-weight: 800; font-size: 1rem; color: @r2Color; margin-top: 2px;">
+                                    @forecast.RSquared.ToString("N2") <span style="font-size: 0.65rem; font-weight: 500;">(@r2Label)</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="padding: 10px 12px; border-radius: 10px; background: linear-gradient(135deg, rgba(16,185,129,0.08), rgba(6,182,212,0.05)); text-align: center; margin-bottom: 12px;">
+                        <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.5px;">Dự Báo TB / Ngày (7 Ngày Tới)</div>
+                        <div style="font-weight: 800; font-size: 1.25rem; color: #10b981; margin-top: 2px;">@forecast.AvgForecastRevenue.ToString("N0") ₫</div>
+                    </div>
+                    <div style="padding: 8px 12px; border-radius: 8px; background: rgba(16,185,129,0.08); font-size: 0.75rem; color: var(--text-secondary);">
+                        <i class="fas fa-info-circle me-1" style="color: #10b981;"></i>
+                        <strong>Công thức:</strong> ŷ = @forecast.Intercept.ToString("N0") @(forecast.Slope >= 0 ? "+" : "") @forecast.Slope.ToString("N0")·x
+                        <span style="margin-left: 4px;">(β₀ + β₁·x)</span>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state" style="padding: 2rem;">
+                        <i class="fas fa-chart-line" style="color: #10b981; font-size: 2rem; margin-bottom: 0.5rem;"></i>
+                        <p style="margin: 0; color: var(--text-muted);">Cần dữ liệu bán hàng để dự báo xu hướng</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Chart Section -->
+<div class="row g-3 mb-4">
+    <div class="col-md-8 animate-in">
+        <div class="card">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-chart-area text-primary"></i> Doanh Thu 7 Ngày Gần Nhất
+            </div>
+            <div class="card-body">
+                <div class="chart-container">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 animate-in">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-trophy text-warning"></i> Top Sản Phẩm Bán Chạy
+            </div>
+            <div class="card-body d-flex align-items-center justify-content-center">
+                @if (topProductNames.Any())
+                {
+                    <div class="chart-container w-100" style="height: 250px;">
+                        <canvas id="topProductsChart"></canvas>
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="fas fa-chart-pie"></i>
+                        <p>Chưa có dữ liệu bán hàng</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Recent Orders & Low Stock -->
+<div class="row g-3">
+    <div class="col-md-8 animate-in">
+        <div class="card">
+            <div class="card-header d-flex align-items-center justify-content-between">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fas fa-clock text-info"></i> Đơn Hàng Gần Đây
+                </div>
+                <a asp-controller="Orders" asp-action="Index" class="btn btn-sm btn-outline-secondary">Xem tất cả</a>
+            </div>
+            <div class="card-body p-0">
+                @if (recentOrders.Any())
+                {
+                    <table class="table mb-0">
+                        <thead>
+                            <tr>
+                                <th>Mã ĐH</th>
+                                <th>Khách Hàng</th>
+                                <th>Thời Gian</th>
+                                <th>Tổng Tiền</th>
+                                <th>Trạng Thái</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in recentOrders)
+                            {
+                                <tr>
+                                    <td><strong>#@order.Id</strong></td>
+                                    <td>@(order.Customer?.Name ?? "Khách Vãng Lai")</td>
+                                    <td>@order.OrderDate.ToString("dd/MM HH:mm")</td>
+                                    <td style="font-weight: 700; color: var(--success);">@order.TotalAmount.ToString("N0") ₫</td>
+                                    <td><span class="badge bg-success">@order.Status</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                else
+                {
+                    <div class="empty-state">
+                        <i class="fas fa-receipt"></i>
+                        <p>Chưa có đơn hàng nào</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 animate-in">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center gap-2">
+                <i class="fas fa-exclamation-triangle text-danger"></i> Sản Phẩm Sắp Hết Hàng
+            </div>
+            <div class="card-body p-0">
+                @if (lowStockProducts.Any())
+                {
+                    <div class="list-group list-group-flush">
+                        @foreach (var product in lowStockProducts)
+                        {
+                            <div class="list-group-item d-flex justify-content-between align-items-center" style="border: none; padding: 0.75rem 1.25rem;">
+                                <div>
+                                    <div style="font-weight: 600; font-size: 0.85rem;">@product.Name</div>
+                                </div>
+                                <span class="badge @(product.StockQuantity == 0 ? "bg-danger" : "bg-warning")">
+                                    @product.StockQuantity còn lại
+                                </span>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="empty-state" style="padding: 2rem;">
+                        <i class="fas fa-check-circle" style="color: var(--success);"></i>
+                        <p>Tất cả sản phẩm đều đủ hàng</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+    <script>
+        // Revenue Line Chart (real data from DB)
+        const revenueCtx = document.getElementById('revenueChart').getContext('2d');
+        const gradient = revenueCtx.createLinearGradient(0, 0, 0, 300);
+        gradient.addColorStop(0, 'rgba(99, 102, 241, 0.3)');
+        gradient.addColorStop(1, 'rgba(99, 102, 241, 0)');
+
+        new Chart(revenueCtx, {
+            type: 'line',
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels)),
+                datasets: [{
+                    label: 'Doanh Thu (₫)',
+                    data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartData)),
+                    borderColor: '#6366f1',
+                    backgroundColor: gradient,
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 5,
+                    pointBackgroundColor: '#6366f1',
+                    pointBorderColor: '#fff',
+                    pointBorderWidth: 2,
+                    pointHoverRadius: 7,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(ctx) {
+                                return ctx.parsed.y.toLocaleString() + ' ₫';
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: 'rgba(0,0,0,0.04)' },
+                        ticks: {
+                            font: { family: 'Inter' },
+                            callback: function(v) { return v.toLocaleString() + ' ₫'; }
+                        }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { font: { family: 'Inter' } }
+                    }
+                }
+            }
+        });
+
+        // Top Products Doughnut Chart
+        @if (topProductNames.Any())
+        {
+            <text>
+        new Chart(document.getElementById('topProductsChart'), {
+            type: 'doughnut',
+            data: {
+                labels: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(topProductNames)),
+                datasets: [{
+                    data: @Html.Raw(System.Text.Json.JsonSerializer.Serialize(topProductQties)),
+                    backgroundColor: ['#6366f1', '#10b981', '#f59e0b', '#3b82f6', '#ef4444'],
+                    borderWidth: 0,
+                    hoverOffset: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '65%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { font: { family: 'Inter', size: 11 }, padding: 12, boxWidth: 12 }
+                    }
+                }
+            }
+        });
+            </text>
+        }
+
+        // ===== Low Stock Toast Notification =====
+        (async function checkLowStock() {
+            try {
+                const res = await fetch('/InventoryAlerts/GetAlerts');
+                const data = await res.json();
+                if (data.total > 0) {
+                    showStockAlert(data);
+                }
+            } catch (e) { /* silent */ }
+        })();
+
+        function showStockAlert(data) {
+            // Create notification container
+            let container = document.getElementById('stockAlertContainer');
+            if (!container) {
+                container = document.createElement('div');
+                container.id = 'stockAlertContainer';
+                container.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:99999;max-width:380px;';
+                document.body.appendChild(container);
+            }
+
+            const el = document.createElement('div');
+            el.style.cssText = 'background:var(--surface,#1e293b);border:1px solid rgba(245,158,11,0.3);border-radius:14px;padding:16px 20px;box-shadow:0 12px 40px rgba(0,0,0,0.25);transform:translateY(30px);opacity:0;transition:all 0.4s cubic-bezier(0.21,1.02,0.73,1);';
+
+            let html = `<div style="display:flex;align-items:flex-start;gap:12px;">`;
+            html += `<div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#f59e0b,#ef4444);display:flex;align-items:center;justify-content:center;color:white;font-size:1rem;flex-shrink:0;"><i class="fas fa-exclamation-triangle"></i></div>`;
+            html += `<div style="flex:1;">`;
+            html += `<div style="font-weight:700;font-size:0.9rem;color:var(--text-primary,#f1f5f9);margin-bottom:4px;">⚠️ Cảnh báo tồn kho</div>`;
+
+            const parts = [];
+            if (data.outOfStock > 0) parts.push(`<span style="color:#ef4444;font-weight:700;">${data.outOfStock}</span> hết hàng`);
+            if (data.critical > 0) parts.push(`<span style="color:#f59e0b;font-weight:700;">${data.critical}</span> nghiêm trọng`);
+            if (data.low > 0) parts.push(`<span style="color:#06b6d4;font-weight:700;">${data.low}</span> sắp hết`);
+            html += `<div style="font-size:0.78rem;color:var(--text-secondary,#94a3b8);margin-bottom:8px;">${parts.join(' · ')}</div>`;
+
+            // Top alerts
+            if (data.topAlerts && data.topAlerts.length > 0) {
+                html += `<div style="font-size:0.72rem;color:var(--text-muted,#64748b);">`;
+                data.topAlerts.forEach(p => {
+                    const color = p.stockQuantity === 0 ? '#ef4444' : p.stockQuantity <= 3 ? '#f59e0b' : '#06b6d4';
+                    html += `<div style="padding:2px 0;"><span style="color:${color};font-weight:600;">⬤</span> ${p.name}: <strong>${p.stockQuantity}</strong> sp</div>`;
+                });
+                html += `</div>`;
+            }
+
+            html += `<a href="/InventoryAlerts" style="display:inline-block;margin-top:8px;font-size:0.72rem;color:#f59e0b;font-weight:600;text-decoration:none;">Xem chi tiết →</a>`;
+            html += `</div>`;
+            html += `<button onclick="this.parentElement.parentElement.style.opacity='0';this.parentElement.parentElement.style.transform='translateY(30px)';setTimeout(()=>this.parentElement.parentElement.remove(),400);" style="background:none;border:none;color:var(--text-muted,#64748b);padding:0;cursor:pointer;font-size:0.9rem;flex-shrink:0;"><i class="fas fa-times"></i></button>`;
+            html += `</div>`;
+
+            el.innerHTML = html;
+            container.appendChild(el);
+
+            requestAnimationFrame(() => {
+                el.style.transform = 'translateY(0)';
+                el.style.opacity = '1';
+            });
+
+            // Auto dismiss after 10s
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(30px)';
+                setTimeout(() => el.remove(), 400);
+            }, 10000);
+        }
+    </script>
+}

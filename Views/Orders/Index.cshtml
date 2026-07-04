@@ -1,0 +1,278 @@
+@model IEnumerable<SmartPOS.Models.Order>
+
+@{
+    ViewData["Title"] = "Đơn Hàng";
+    var currentPage = (int)(ViewBag.CurrentPage ?? 1);
+    var totalPages = (int)(ViewBag.TotalPages ?? 1);
+    var totalItems = (int)(ViewBag.TotalItems ?? 0);
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-receipt me-2 text-success"></i>Lịch Sử Đơn Hàng</h1>
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-action="ExportExcel"
+           asp-route-search="@ViewBag.Search"
+           asp-route-status="@ViewBag.Status"
+           asp-route-startDate="@ViewBag.StartDate"
+           asp-route-endDate="@ViewBag.EndDate"
+           class="btn btn-success">
+            <i class="fas fa-file-excel me-1"></i>Xuất Excel
+        </a>
+    }
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(16,185,129,0.12);color:#10b981;">
+        <i class="fas fa-check-circle me-1"></i>@TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert" style="border-radius:var(--radius-md);border:none;background:rgba(239,68,68,0.12);color:#ef4444;">
+        <i class="fas fa-exclamation-circle me-1"></i>@TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+}
+
+<!-- Filter Bar -->
+<div class="card mb-3 animate-in">
+    <div class="card-body py-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-search me-1"></i>Tìm Kiếm
+                </label>
+                <input type="text" name="search" class="form-control form-control-sm" placeholder="Mã ĐH, tên KH, SĐT..." value="@ViewBag.Search" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-filter me-1"></i>Trạng Thái
+                </label>
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">Tất cả</option>
+                    <option value="Completed" selected="@(ViewBag.Status == "Completed")">Hoàn thành</option>
+                    <option value="Cancelled" selected="@(ViewBag.Status == "Cancelled")">Đã hủy</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-calendar-alt me-1"></i>Từ Ngày
+                </label>
+                <input type="date" name="startDate" class="form-control form-control-sm" value="@ViewBag.StartDate" />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label" style="font-size:0.75rem;font-weight:600;color:var(--text-secondary);">
+                    <i class="fas fa-calendar-alt me-1"></i>Đến Ngày
+                </label>
+                <input type="date" name="endDate" class="form-control form-control-sm" value="@ViewBag.EndDate" />
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary btn-sm flex-fill">
+                    <i class="fas fa-filter me-1"></i>Lọc
+                </button>
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">
+                    <i class="fas fa-redo me-1"></i>Xóa lọc
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Results Summary -->
+<div class="d-flex justify-content-between align-items-center mb-2" style="font-size:0.8rem;color:var(--text-muted);">
+    <span><i class="fas fa-list me-1"></i>Tổng: <strong style="color:var(--text-primary);">@totalItems</strong> đơn hàng</span>
+    @if (totalPages > 1)
+    {
+        <span>Trang <strong style="color:var(--primary);">@currentPage</strong> / @totalPages</span>
+    }
+</div>
+
+<div class="table-container animate-in">
+    @if (Model.Any())
+    {
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Mã ĐH</th>
+                    <th>Khách Hàng</th>
+                    <th>Ngày Đặt</th>
+                    <th>Thanh Toán</th>
+                    <th>Tổng Tiền</th>
+                    <th>Trạng Thái</th>
+                    <th style="width: 180px;">Thao Tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var order in Model)
+                {
+                    <tr style="@(order.Status == "Cancelled" ? "opacity:0.6;" : "")">
+                        <td><strong>#@order.Id</strong></td>
+                        <td>
+                            @if (order.Customer != null)
+                            {
+                                <div class="d-flex align-items-center gap-2">
+                                    <div style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--accent));display:flex;align-items:center;justify-content:center;color:white;font-size:0.65rem;font-weight:700;">
+                                        @order.Customer.Name[0]
+                                    </div>
+                                    <span>@order.Customer.Name</span>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="text-muted"><i class="fas fa-walking me-1"></i>Khách Vãng Lai</span>
+                            }
+                        </td>
+                        <td>
+                            <div>@order.OrderDate.ToString("dd/MM/yyyy")</div>
+                            <small class="text-muted">@order.OrderDate.ToString("HH:mm")</small>
+                        </td>
+                        <td>
+                            @{
+                                var pmIcon = order.PaymentMethod switch
+                                {
+                                    "BankTransfer" => "fa-university",
+                                    "Card" => "fa-credit-card",
+                                    _ => "fa-money-bill-wave"
+                                };
+                                var pmLabel = order.PaymentMethod switch
+                                {
+                                    "BankTransfer" => "Chuyển khoản",
+                                    "Card" => "Thẻ",
+                                    _ => "Tiền mặt"
+                                };
+                            }
+                            <span style="font-size:0.8rem;">
+                                <i class="fas @pmIcon text-muted me-1"></i>@pmLabel
+                            </span>
+                        </td>
+                        <td style="font-weight: 700; color: var(--success);">@order.TotalAmount.ToString("N0") ₫</td>
+                        <td>
+                            <span class="badge @(order.Status == "Completed" ? "bg-success" : order.Status == "Cancelled" ? "bg-danger" : "bg-warning")">
+                                @(order.Status == "Completed" ? "Hoàn thành" : order.Status == "Cancelled" ? "Đã hủy" : order.Status)
+                            </span>
+                        </td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <a asp-action="Details" asp-route-id="@order.Id" class="btn btn-sm btn-info">
+                                    <i class="fas fa-eye me-1"></i>Chi tiết
+                                </a>
+                                @if (order.Status == "Completed")
+                                {
+                                    <form asp-action="Cancel" method="post" onsubmit="return confirm('Bạn có chắc muốn hủy đơn hàng #@order.Id?');">
+                                        <input type="hidden" name="id" value="@order.Id" />
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Hủy đơn">
+                                            <i class="fas fa-times"></i>
+                                        </button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <div class="empty-state">
+            <i class="fas fa-receipt"></i>
+            <p>
+                @if (!string.IsNullOrEmpty(ViewBag.Search as string) || !string.IsNullOrEmpty(ViewBag.Status as string) || ViewBag.StartDate != null || ViewBag.EndDate != null)
+                {
+                    <text>Không tìm thấy đơn hàng phù hợp với bộ lọc<br/><small>Thử thay đổi điều kiện lọc</small></text>
+                }
+                else
+                {
+                    <text>Chưa có đơn hàng nào<br/><small>Đơn hàng sẽ xuất hiện khi bạn checkout từ POS</small></text>
+                }
+            </p>
+        </div>
+    }
+</div>
+
+<!-- Pagination -->
+@if (totalPages > 1)
+{
+    <nav class="d-flex justify-content-center mt-3">
+        <ul class="pagination pagination-sm" style="gap:4px;">
+            @* Previous *@
+            <li class="page-item @(currentPage == 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index"
+                   asp-route-search="@ViewBag.Search"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-startDate="@ViewBag.StartDate"
+                   asp-route-endDate="@ViewBag.EndDate"
+                   asp-route-page="@(currentPage - 1)"
+                   style="border-radius:8px;border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);">
+                    <i class="fas fa-chevron-left"></i>
+                </a>
+            </li>
+
+            @* Page Numbers *@
+            @{
+                int startPage = Math.Max(1, currentPage - 2);
+                int endPage = Math.Min(totalPages, currentPage + 2);
+                if (startPage > 1)
+                {
+                    <li class="page-item">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-search="@ViewBag.Search"
+                           asp-route-status="@ViewBag.Status"
+                           asp-route-startDate="@ViewBag.StartDate"
+                           asp-route-endDate="@ViewBag.EndDate"
+                           asp-route-page="1"
+                           style="border-radius:8px;border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);">1</a>
+                    </li>
+                    if (startPage > 2)
+                    {
+                        <li class="page-item disabled"><span class="page-link" style="border-radius:8px;border:none;background:transparent;color:var(--text-muted);">…</span></li>
+                    }
+                }
+                for (int i = startPage; i <= endPage; i++)
+                {
+                    <li class="page-item @(i == currentPage ? "active" : "")">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-search="@ViewBag.Search"
+                           asp-route-status="@ViewBag.Status"
+                           asp-route-startDate="@ViewBag.StartDate"
+                           asp-route-endDate="@ViewBag.EndDate"
+                           asp-route-page="@i"
+                           style="border-radius:8px;@(i == currentPage ? "background:linear-gradient(135deg,#6366f1,#06b6d4);border-color:transparent;color:white;font-weight:700;" : "border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);")">@i</a>
+                    </li>
+                }
+                if (endPage < totalPages)
+                {
+                    if (endPage < totalPages - 1)
+                    {
+                        <li class="page-item disabled"><span class="page-link" style="border-radius:8px;border:none;background:transparent;color:var(--text-muted);">…</span></li>
+                    }
+                    <li class="page-item">
+                        <a class="page-link" asp-action="Index"
+                           asp-route-search="@ViewBag.Search"
+                           asp-route-status="@ViewBag.Status"
+                           asp-route-startDate="@ViewBag.StartDate"
+                           asp-route-endDate="@ViewBag.EndDate"
+                           asp-route-page="@totalPages"
+                           style="border-radius:8px;border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);">@totalPages</a>
+                    </li>
+                }
+            }
+
+            @* Next *@
+            <li class="page-item @(currentPage == totalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index"
+                   asp-route-search="@ViewBag.Search"
+                   asp-route-status="@ViewBag.Status"
+                   asp-route-startDate="@ViewBag.StartDate"
+                   asp-route-endDate="@ViewBag.EndDate"
+                   asp-route-page="@(currentPage + 1)"
+                   style="border-radius:8px;border:1px solid var(--surface-border);background:var(--surface);color:var(--text-secondary);">
+                    <i class="fas fa-chevron-right"></i>
+                </a>
+            </li>
+        </ul>
+    </nav>
+}

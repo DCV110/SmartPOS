@@ -1,0 +1,63 @@
+@model SmartPOS.Models.Category
+
+@{
+    ViewData["Title"] = "Xóa Danh Mục";
+    var productCount = (int)(ViewBag.ProductCount ?? 0);
+    var hasReferences = productCount > 0;
+}
+
+<div class="page-header">
+    <h1><i class="fas fa-trash me-2 text-danger"></i>Xóa Danh Mục</h1>
+    <a asp-action="Index" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Quay Lại
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-md-5 animate-in">
+        <div class="card">
+            <div class="card-body p-4 text-center">
+                <div style="width:64px;height:64px;border-radius:50%;background:rgba(239,68,68,0.1);display:flex;align-items:center;justify-content:center;color:#ef4444;font-size:1.5rem;margin:0 auto 1rem;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <h5 style="font-weight:700;">Xác nhận xóa danh mục?</h5>
+                <p style="color:var(--text-secondary);">
+                    Bạn có chắc muốn xóa danh mục <strong>@Model.Name</strong>?
+                </p>
+
+                <dl class="row mb-0 text-start" style="font-size:0.88rem;">
+                    <dt class="col-sm-5 text-muted">Tên danh mục</dt>
+                    <dd class="col-sm-7 fw-semibold">@Model.Name</dd>
+                    <dt class="col-sm-5 text-muted">Mô tả</dt>
+                    <dd class="col-sm-7">@(Model.Description ?? "—")</dd>
+                </dl>
+
+                @if (hasReferences)
+                {
+                    <div class="alert alert-danger mt-3" style="border-radius:var(--radius-md);font-size:0.85rem;text-align:left;">
+                        <i class="fas fa-ban me-1"></i><strong>Không thể xóa!</strong> Danh mục này đang chứa <strong>@productCount</strong> sản phẩm. Vui lòng chuyển hoặc xóa các sản phẩm trước.
+                    </div>
+                }
+
+                <div class="d-flex gap-2 justify-content-center mt-3">
+                    @if (hasReferences)
+                    {
+                        <button type="button" class="btn btn-danger" disabled title="Không thể xóa danh mục đang chứa sản phẩm">
+                            <i class="fas fa-trash me-1"></i>Xóa
+                        </button>
+                    }
+                    else
+                    {
+                        <form asp-action="Delete" method="post">
+                            <input type="hidden" asp-for="Id" />
+                            <button type="submit" class="btn btn-danger">
+                                <i class="fas fa-trash me-1"></i>Xóa
+                            </button>
+                        </form>
+                    }
+                    <a asp-action="Index" class="btn btn-outline-secondary">Hủy</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
